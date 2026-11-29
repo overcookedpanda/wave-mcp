@@ -1,0 +1,3 @@
+# Requests the owner's review on every pull request, Dependabot's included.
+# GitHub replaced the `reviewers` option in dependabot.yml with code owners.
+* @overcookedpanda
