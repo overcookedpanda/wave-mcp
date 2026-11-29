@@ -21,6 +21,9 @@ reviews:
     enabled: true
     drafts: false
     base_branches: [ master ]
+    # Keep reviewing every push, so the newest commit can still be approved
+    # on a long PR (the default pauses after five reviewed commits).
+    auto_pause_after_reviewed_commits: 0
   path_filters:
     # Generated: docs/TOOLS.md by `npm run docs` (a test fails when it is out
     # of date), schema/wave.graphql by `npm run schema:update`.
