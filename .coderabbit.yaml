@@ -5,8 +5,14 @@ early_access: false
 reviews:
   profile: chill
   # Request changes when a review has actionable comments, and approve once
-  # they are resolved.
+  # they're resolved and no pre-merge check fails (as in weatherflow-collector
+  # and hardened-images).
   request_changes_workflow: true
+  auto_approvals:
+    enabled: true
+  # A review that errors out fails the CodeRabbit check instead of passing it,
+  # so the check can be required on master.
+  fail_commit_status: true
   high_level_summary: true
   review_status: true
   collapse_walkthrough: true
