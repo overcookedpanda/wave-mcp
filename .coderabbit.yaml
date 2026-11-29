@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+early_access: false
+
+reviews:
+  profile: chill
+  # Request changes when a review has actionable comments, and approve once
+  # they are resolved.
+  request_changes_workflow: true
+  high_level_summary: true
+  review_status: true
+  collapse_walkthrough: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches: [ master ]
+  path_filters:
+    # Generated: docs/TOOLS.md by `npm run docs` (a test fails when it is out
+    # of date), schema/wave.graphql by `npm run schema:update`.
+    - '!docs/TOOLS.md'
+    - '!schema/wave.graphql'
+  path_instructions:
+    - path: '**/*'
+      instructions: >-
+        This is a public repository that works with real accounting books.
+        Flag any personal or secret data being added: Wave tokens, cookies,
+        OAuth client secrets, business, account or transaction IDs, bank or
+        card numbers, real vendor or customer names, amounts from real books,
+        email addresses or hostnames. Exports, statements and dumps (*.csv,
+        *.pdf, *.ofx, *.qfx, *.zip, local/, dumps/) must never be committed.
+        Placeholders and values from the test fakes are fine.
+    - path: 'src/{config.js,wave/**,auth/**}'
+      instructions: >-
+        Credentials may only ever be sent to Wave. Every endpoint, including
+        overrides from the environment, must go through pinnedWaveUrl (https on
+        waveapps.com or a subdomain, no port or userinfo); flag any fetch that
+        bypasses it or loosens the host check. Tokens and cookies must never
+        appear in logs, errors, tool arguments or tool results. The
+        credentials file stays mode 600 and secrets are read with echo off.
+    - path: 'src/{server.js,tools/**}'
+      instructions: >-
+        This fork limits what the model can change. WAVE_MCP_READ_ONLY=1 must
+        register only read tools. wave_update_transaction may only set
+        category, vendor/customer, sales tax, notes, reviewed, and splits that
+        keep the total; date, description, account, amount and journal lines
+        are refused unless WAVE_MCP_ALLOW_LEDGER_EDITS=1, which is also the
+        only way wave_delete_transaction is registered. wave_send_* tools need
+        WAVE_MCP_ALLOW_EMAIL=1. wave_match_transfer and wave_create_transfer
+        need WAVE_MCP_ALLOW_TRANSFERS=1 (wave_find_transfer_matches only
+        reads). Flag any new write path that is not behind these switches or
+        is registered in read-only mode. File exports must stay inside the
+        data folder: check file names for path traversal.
+    - path: 'src/http.js'
+      instructions: >-
+        HTTP binds to loopback unless WAVE_MCP_HTTP_HOST says otherwise, and a
+        non-loopback bind must refuse to start without WAVE_MCP_HTTP_TOKEN.
+        Bearer tokens are compared in constant time. Flag anything that
+        weakens either.
+    - path: '{skills,extensions}/**'
+      instructions: >-
+        Instructions that agents read. They must keep telling agents to
+        confirm recipients and amounts before writes, never to ask for a
+        token, cookie or curl command in the chat, and never to run login
+        themselves.
+    - path: 'test/**'
+      instructions: >-
+        Tests must not reach Wave or any external host and must not use real
+        books; they run against the fakes built from schema/wave.graphql and
+        test/helpers. Live tests (contract, smoke) stay opt-in behind their
+        environment variables.
+    - path: '.github/workflows/**'
+      instructions: >-
+        Every third-party action must be pinned to a full commit SHA with the
+        version in a trailing comment. Jobs get the least permissions they
+        need. Checkouts use persist-credentials: false. Flag untrusted input
+        (PR titles, branch names, inputs) used directly in `run:` scripts
+        instead of through `env:`, and pull_request_target with an untrusted
+        checkout. This fork does not publish to npm.
+  tools:
+    biome:
+      enabled: true
+    shellcheck:
+      enabled: true
+    actionlint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    yamllint:
+      enabled: true
+    markdownlint:
+      enabled: true
+
+chat:
+  auto_reply: true

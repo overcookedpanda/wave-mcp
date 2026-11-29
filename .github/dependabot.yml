@@ -1,0 +1,37 @@
+version: 2
+
+# Security updates for vulnerable dependencies are on in the repository
+# settings and open their own PRs whenever an alert appears. The entries below
+# are the weekly version updates.
+#
+# Every Dependabot PR is assigned to the owner. Review requests come from
+# .github/CODEOWNERS: GitHub replaced dependabot.yml `reviewers` with code
+# owners in 2025.
+updates:
+  # Minor and patch releases are grouped into one weekly PR. Major releases
+  # (the MCP SDK, zod) come as their own PRs, since they can change the API.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [ minor, patch ]
+    commit-message:
+      prefix: build
+      include: scope
+    assignees: [ overcookedpanda ]
+
+  # Keeps the SHA-pinned actions current (the comment after each SHA too).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+      include: scope
+    assignees: [ overcookedpanda ]
