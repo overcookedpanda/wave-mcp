@@ -94,6 +94,9 @@ export function createFakeWave({ invoices = [], customers, estimates = [], accou
       createdAt: '2026-01-01T00:00:00Z',
     }));
   const mutations = [];
+  // graphql 17 hands resolvers input objects with a null prototype. Record a
+  // plain copy so tests can compare inputs with assert.deepEqual.
+  const record = (name, input) => mutations.push([name, JSON.parse(JSON.stringify(input))]);
 
   const filterInvoices = (args) =>
     invoices.filter(
@@ -131,23 +134,23 @@ export function createFakeWave({ invoices = [], customers, estimates = [], accou
     },
     Mutation: {
       customerCreate: (_, { input }) => {
-        mutations.push(['customerCreate', input]);
+        record('customerCreate', input);
         return { didSucceed: true, inputErrors: [], customer: { id: 'cust-new', name: input.name, email: input.email ?? null, internalNotes: null, isArchived: false } };
       },
       moneyTransactionCreate: (_, { input }) => {
-        mutations.push(['moneyTransactionCreate', input]);
+        record('moneyTransactionCreate', input);
         return { didSucceed: true, inputErrors: [], transaction: { id: 'txn-1' } };
       },
       moneyTransactionsCreate: (_, { input }) => {
-        mutations.push(['moneyTransactionsCreate', input]);
+        record('moneyTransactionsCreate', input);
         return { didSucceed: true, inputErrors: [], transactions: input.transactions.map((_, i) => ({ id: `txn-${i + 1}` })) };
       },
       invoiceDelete: (_, { input }) => {
-        mutations.push(['invoiceDelete', input]);
+        record('invoiceDelete', input);
         return { didSucceed: false, inputErrors: [{ path: ['invoiceId'], message: 'Invoice has payments', code: 'INVALID' }] };
       },
       accountPatch: (_, { input }) => {
-        mutations.push(['accountPatch', input]);
+        record('accountPatch', input);
         return { didSucceed: true, inputErrors: [], account: { ...accounts.find((a) => a.id === input.id), name: input.name ?? 'x' } };
       },
     },
