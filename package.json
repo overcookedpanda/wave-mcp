@@ -71,7 +71,7 @@
     "@graphql-tools/mock": "^10.1.5",
     "@graphql-tools/schema": "^11.0.8",
     "@modelcontextprotocol/client": "^2.4.0",
-    "graphql": "^16.15.0"
+    "graphql": "^17.1.0"
   },
   "publishConfig": {
     "access": "public"
