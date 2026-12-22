@@ -295,7 +295,7 @@ test('checkSides catches transactions whose parts all land on one side', () => {
 });
 
 test('cli: the command is one correctly quoted path', () => {
-  assert.match(cli('login'), /^node (?:"[^"]*[\\/]bin[\\/]wave-mcp\.js"|'[^']*[\\/]bin[\\/]wave-mcp\.js'|[^\s"']*\/bin\/wave-mcp\.js) login$/);
+  assert.match(cli('login'), /^node (?:"[^"]*[\\/]bin[\\/]wave-mcp\.js"|'(?:[^']|'\\'')*[\\/]bin[\\/]wave-mcp\.js'|[^\s"']*\/bin\/wave-mcp\.js) login$/);
 });
 
 test('pi package: the extension registers the wave server with this checkout\'s bin', () => {

@@ -25,7 +25,8 @@ export const PACKAGE_DIR = tilde(path.dirname(path.dirname(BIN)));
 
 function binPath() {
   // cmd.exe takes single quotes literally; double quotes work in cmd, PowerShell and Git Bash,
-  // except around $ and `, which PowerShell and Bash expand.
+  // except around $ and `, which PowerShell and Bash expand. No quoting of such a path works in
+  // all three, so it gets single quotes: right in PowerShell and Git Bash, not in cmd.
   if (process.platform === 'win32' && !/[$`]/.test(BIN)) return `"${BIN}"`;
   const p = HOME && BIN.startsWith(`${HOME}/`) ? `~/${BIN.slice(HOME.length + 1)}` : BIN;
   return /[\s'"$`\\]/.test(p) ? `'${BIN.replace(/'/g, `'\\''`)}'` : p;
