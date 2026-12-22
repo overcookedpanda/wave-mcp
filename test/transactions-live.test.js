@@ -593,3 +593,16 @@ test('export: every matching transaction goes to a file, only a summary comes ba
   }
   assert.deepEqual(fs.readdirSync(path.join(dataDir, 'exports')).sort(), ['all-2026.csv', 'capped.jsonl', 'card.jsonl']);
 });
+
+test('approveCategory accepts the guess and sends nothing else', async (t) => {
+  const h = await live(t, { transactions: [makeTx(1, { autocat: 'NOT_APPROVED' }), makeTx(2)] });
+  const r = await h.call('wave_update_transaction', { id: 'tx-1', approveCategory: true });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.transaction.autoCategory, 'approved');
+  assert.equal(r.json.transaction.verified, false);
+  const sent = h.internal.calls.find((c) => c.name === 'TransactionPatch').variables.input;
+  assert.deepEqual(sent, { id: 'tx-1', sequence: 1, autocatVerificationState: 'APPROVED' });
+  const none = await h.call('wave_update_transaction', { id: 'tx-2', approveCategory: true });
+  assert.equal(none.isError, true);
+  assert.match(none.text, /nothing to approve/);
+});
