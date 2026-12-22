@@ -25,11 +25,11 @@ test('live transactions need a web session, and say how to get one', async (t) =
   const h = await live(t, { credentials: `WAVE_ACCESS_TOKEN=${TOKEN}\n` });
   const r = await h.call('wave_list_transactions');
   assert.equal(r.isError, true);
-  assert.match(r.text, /in a terminal on .+ run: node \S*wave-mcp\.js'? login /);
+  assert.match(r.text, /in a terminal on .+ run: node \S*wave-mcp\.js"? login /);
   assert.equal(h.internal.calls.length, 0, 'no request without a session');
   const c = await h.call('wave_get_context');
   assert.match(c.json.auth.webSession, /not configured/);
-  assert.match(c.json.auth.signIn, /^node \S*bin[\\/]wave-mcp\.js'? login /);
+  assert.match(c.json.auth.signIn, /^node \S*bin[\\/]wave-mcp\.js"? login /);
 });
 
 test('a login in another terminal takes effect on the next call, without a restart', async (t) => {
@@ -48,7 +48,7 @@ test('an expired web session gives the login hint, without retry loops', async (
   const h = await live(t, { credentials: `WAVE_ACCESS_TOKEN=${TOKEN}\nWAVE_SESSION_TOKEN=old-session\n` });
   const r = await h.call('wave_get_transaction', { id: 'tx-1' });
   assert.equal(r.isError, true);
-  assert.match(r.text, /rejected the stored web session.*wave-mcp\.js'? login/);
+  assert.match(r.text, /rejected the stored web session.*wave-mcp\.js"? login/);
   assert.equal(h.internal.calls.length, 1);
   assert.ok(!r.text.includes('old-session'));
 });

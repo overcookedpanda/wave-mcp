@@ -24,6 +24,8 @@ const tilde = (p) => (HOME && p.startsWith(`${HOME}/`) ? `~/${p.slice(HOME.lengt
 export const PACKAGE_DIR = tilde(path.dirname(path.dirname(BIN)));
 
 function binPath() {
+  // cmd.exe takes single quotes literally; double quotes work in cmd, PowerShell and Git Bash.
+  if (process.platform === 'win32') return `"${BIN}"`;
   const p = HOME && BIN.startsWith(`${HOME}/`) ? `~/${BIN.slice(HOME.length + 1)}` : BIN;
   return /[\s'"$`\\]/.test(p) ? `'${BIN.replace(/'/g, `'\\''`)}'` : p;
 }

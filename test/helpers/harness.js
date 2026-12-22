@@ -18,10 +18,10 @@ export function tempCredentials(content = `WAVE_ACCESS_TOKEN=${TOKEN}\n`) {
   return { dir, file };
 }
 
-/** Only the owner can read the file. Windows has no POSIX modes (stat reports 666), so there is nothing to check there. */
+/** The file exists and only its owner can read it. Windows has no POSIX modes (stat reports 666), so only existence is checked there. */
 export function assertPrivate(file) {
-  if (process.platform === 'win32') return;
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  const mode = fs.statSync(file).mode & 0o777;
+  if (process.platform !== 'win32') assert.equal(mode, 0o600);
 }
 
 /**
