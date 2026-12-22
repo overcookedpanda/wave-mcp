@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { cli } from '../src/cli.js';
 import { connect, tempCredentials } from './helpers/harness.js';
 import { BUSINESS, createFakeWave, makeInvoice } from './helpers/fake-wave.js';
 
@@ -23,7 +24,7 @@ test('tool catalog: names, annotations, descriptions and schemas', async (t) => 
   assert.deepEqual(resources.map((r) => r.uri).sort(), ['wave://guide', 'wave://limitations', 'wave://schema']);
   const guide = (await h.client.readResource({ uri: 'wave://guide' })).contents[0].text;
   assert.match(guide, /^# Wave accounting/, 'skill text without frontmatter');
-  assert.match(guide, /node \S*bin[\\/]wave-mcp\.js"? login/, 'the real sign-in command is filled in');
+  assert.ok(guide.includes(cli('login')), 'the real sign-in command is filled in');
   assert.ok(!guide.includes('<package>'));
   const { prompts } = await h.client.listPrompts();
   assert.equal(prompts.length, 3);

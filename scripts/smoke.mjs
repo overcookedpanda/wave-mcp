@@ -86,8 +86,9 @@ if (/^configured/.test(context.auth?.webSession || '')) {
   if (txs.nextCursor) await call('wave_list_transactions', { pageSize: 5, cursor: txs.nextCursor });
   await call('wave_list_transactions', { uncategorizedOnly: true, pageSize: 5 });
   if (txs.items?.[0]) {
-    await call('wave_get_transaction', { id: txs.items[0].id });
-    if (canWrite) await call('wave_update_transaction', { id: txs.items[0].id, verified: !txs.items[0].verified, dryRun: true });
+    const tx = await call('wave_get_transaction', { id: txs.items[0].id });
+    if (canWrite && !tx.editable?.includes('verificationStatus')) console.log('     (wave_update_transaction skipped: Wave does not allow changing the review status of the newest transaction)');
+    else if (canWrite) await call('wave_update_transaction', { id: txs.items[0].id, verified: !txs.items[0].verified, dryRun: true });
   }
 } else {
   console.log('     (no web session: live transaction tools skipped; run wave-mcp login)');
@@ -99,6 +100,10 @@ if (canWrite && bank && expense) {
   await call('wave_create_transaction', { date: new Date().toISOString().slice(0, 10), description: 'wave-mcp smoke (dry run)', anchor: { accountId: bank.id, amount: '1.00', direction: 'WITHDRAWAL' }, lineItems: [{ accountId: expense.id, amount: '1.00' }], dryRun: true });
 }
 
+if (writes && !canWrite) {
+  failures++;
+  console.log('FAIL --writes: this server offers no write tools (read-only mode or WAVE_MCP_TOOLSETS)');
+}
 if (writes && canWrite) {
   console.log('\n-- reversible writes in', context.defaultBusinessId);
   const stamp = new Date().toISOString();

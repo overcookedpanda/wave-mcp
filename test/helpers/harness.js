@@ -18,6 +18,9 @@ export function tempCredentials(content = `WAVE_ACCESS_TOKEN=${TOKEN}\n`) {
   return { dir, file };
 }
 
+/** Text to match as it is inside a RegExp. */
+export const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** The file exists and only its owner can read it. Windows has no POSIX modes (stat reports 666), so only existence is checked there. */
 export function assertPrivate(file) {
   const mode = fs.statSync(file).mode & 0o777;
