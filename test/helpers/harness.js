@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,12 @@ export function tempCredentials(content = `WAVE_ACCESS_TOKEN=${TOKEN}\n`) {
   const file = path.join(dir, 'credentials.env');
   if (content !== null) fs.writeFileSync(file, content, { mode: 0o600 });
   return { dir, file };
+}
+
+/** Only the owner can read the file. Windows has no POSIX modes (stat reports 666), so there is nothing to check there. */
+export function assertPrivate(file) {
+  if (process.platform === 'win32') return;
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 }
 
 /**

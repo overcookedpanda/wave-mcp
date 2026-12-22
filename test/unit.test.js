@@ -15,7 +15,7 @@ import { assertQueryOnly } from '../src/tools/context.js';
 import { parseCallback, buildAuthorizeUrl } from '../src/auth/oauth-cli.js';
 import { paymentRows, paymentTotals, trialBalance, daysBetween } from '../src/reports/compute.js';
 import { redact } from '../src/log.js';
-import { silentLogger, tempCredentials } from './helpers/harness.js';
+import { assertPrivate, silentLogger, tempCredentials } from './helpers/harness.js';
 
 // ------------------------------------------------------------ money & shaping
 
@@ -66,7 +66,7 @@ test('credential file: parse, atomic merge, comments preserved, mode 600', () =>
   writeCredentialFile(file, { WAVE_REFRESH_TOKEN: 'r1', WAVE_CLIENT_ID: 'xyz' });
   const text = fs.readFileSync(file, 'utf8');
   assert.match(text, /^# my wave creds\nWAVE_CLIENT_ID=xyz\nOTHER=keep\nWAVE_REFRESH_TOKEN=r1\n$/);
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assertPrivate(file);
   writeCredentialFile(file, { OTHER: '' });
   assert.ok(!readCredentialFile(file).values.OTHER, 'empty removes a key');
   assert.throws(() => writeCredentialFile(file, { X: 'a\nb' }), /newlines/);
@@ -143,7 +143,7 @@ test('oauth: a rejected token forces exactly one refresh', async () => {
 test('oauth: refresh failures explain the fix', async () => {
   const { config } = oauthSetup();
   const deny = new TokenProvider(config, { env: {}, fetchImpl: async () => Response.json({ error: 'invalid_grant' }, { status: 400 }), logger: silentLogger });
-  await assert.rejects(deny.getAccessToken(), /invalid_grant.*wave-mcp\.js auth/);
+  await assert.rejects(deny.getAccessToken(), /invalid_grant.*wave-mcp\.js'? auth/);
   const lapsed = new TokenProvider(config, { env: {}, fetchImpl: async () => Response.json({ error: 'forbidden' }, { status: 403 }), logger: silentLogger });
   await assert.rejects(lapsed.getAccessToken(), /Pro or Wave Advisors/);
 });
@@ -298,14 +298,14 @@ test('pi package: the extension registers the wave server with this checkout\'s 
   const handlers = [];
   waveExtension({ registerMcpServer: (name, config) => calls.push([name, config]), on: (event, fn) => handlers.push([event, fn]) });
   assert.deepEqual(handlers.map(([e]) => e), ['session_start']);
-  assert.match(signInNotice({ WAVE_CREDENTIALS_FILE: '/nonexistent/credentials.env' }), /not signed in on .+ run: node \S*wave-mcp\.js login/);
+  assert.match(signInNotice({ WAVE_CREDENTIALS_FILE: '/nonexistent/credentials.env' }), /not signed in on .+ run: node \S*wave-mcp\.js'? login/);
   assert.equal(signInNotice({ WAVE_CREDENTIALS_FILE: '/nonexistent/credentials.env', WAVE_ACCESS_TOKEN: 't' }), undefined);
   assert.equal(calls.length, 1);
   const [name, config] = calls[0];
   assert.equal(name, 'wave');
-  assert.match(config.args[0], /\/bin\/wave-mcp\.js$/);
+  assert.match(config.args[0], /[\\/]bin[\\/]wave-mcp\.js$/);
   assert.equal(config.exposure, 'codemode');
-  assert.match(config.description, /skill wave-accounting.*wave-mcp\.js login/);
+  assert.match(config.description, /skill wave-accounting.*wave-mcp\.js'? login/);
   assert.equal(nodeCommand('/opt/node/bin/node'), '/opt/node/bin/node');
   assert.equal(nodeCommand('/usr/local/bin/pi'), 'node', 'a compiled pi binary is not Node');
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -324,6 +324,6 @@ test('setup: detects existing pi/Claude setups and changes nothing without --yes
   const out = { write: (s) => (text += s) };
   const code = await runSetupCli({ env, home, out, err: out, input: { isTTY: false }, login: false });
   assert.equal(code, 0);
-  assert.match(text, /pi not found; skipped[\s\S]*claude not found; skipped[\s\S]*wave:\/\/guide[\s\S]*wave-mcp\.js login/);
+  assert.match(text, /pi not found; skipped[\s\S]*claude not found; skipped[\s\S]*wave:\/\/guide[\s\S]*wave-mcp\.js'? login/);
   assert.deepEqual(fs.readdirSync(home).sort(), ['.pi']);
 });

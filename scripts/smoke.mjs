@@ -9,12 +9,13 @@
  *
  * Money transactions are only dry-run: the API cannot delete them.
  */
+import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 const writes = process.argv.includes('--writes');
 const client = new Client({ name: 'wave-mcp-smoke', version: '1.0.0' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [new URL('../bin/wave-mcp.js', import.meta.url).pathname], env: { ...process.env }, stderr: 'inherit' }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../bin/wave-mcp.js', import.meta.url))], env: { ...process.env }, stderr: 'inherit' }));
 
 let failures = 0;
 async function call(name, args = {}, { expectError = false } = {}) {

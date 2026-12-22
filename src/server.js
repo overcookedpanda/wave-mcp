@@ -18,7 +18,9 @@ export const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', imp
 
 /** The wave-accounting skill without its frontmatter, with this machine's CLI path filled in. */
 export function guideMarkdown() {
-  const text = fs.readFileSync(new URL('../skills/wave-accounting/SKILL.md', import.meta.url), 'utf8').replace(/^---\n[\s\S]*?\n---\n+/, '');
+  const text = fs.readFileSync(new URL('../skills/wave-accounting/SKILL.md', import.meta.url), 'utf8')
+    .replace(/\r\n/g, '\n') // a Windows checkout may have CRLF
+    .replace(/^---\n[\s\S]*?\n---\n+/, '');
   return text.replaceAll('node <package>/bin/wave-mcp.js', cli()).replaceAll('<package>', PACKAGE_DIR);
 }
 
