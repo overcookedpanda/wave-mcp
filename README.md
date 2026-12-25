@@ -192,6 +192,9 @@ To add it to Claude Code by hand instead, run this in the clone:
 claude mcp add --scope user wave -- node "$PWD/bin/wave-mcp.js"
 ```
 
+That adds only the server. For the skill too, use `setup`, or copy
+`skills/wave-accounting` to `~/.claude/skills/`.
+
 In pi, the package registers the `wave` MCP server for every session (codemode
 exposure, which keeps the 73 tool schemas out of the context until a script
 uses them), and the skill joins every session's skill index. Until someone
