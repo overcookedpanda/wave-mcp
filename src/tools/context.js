@@ -140,7 +140,8 @@ export function registerContextTools(server, ctx) {
 export function assertQueryOnly(query) {
   // One pass, so a quote inside a comment (or a # inside a string) cannot hide what follows it.
   const stripped = query.replace(/"""(?:\\"""|[\s\S])*?"""|"(?:[^"\\\n\r]|\\.)*"|#[^\n\r]*/g, ' ');
-  if (/(^|[^\w$])(mutation|subscription)\b/.test(stripped)) {
+  // A name before a colon is an alias or argument, never an operation.
+  if (/(^|[^\w$])(mutation|subscription)\b(?![\s,]*:)/.test(stripped)) {
     throw new WaveError('wave_graphql_query only runs queries. Use the dedicated wave_* write tools for changes.', { code: 'BAD_INPUT' });
   }
 }

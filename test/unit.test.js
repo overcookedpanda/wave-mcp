@@ -297,6 +297,8 @@ test('graphql guard cannot be bypassed with commas, comments or quotes', () => {
   ]) {
     assert.throws(() => assertQueryOnly(query), /only runs queries/, JSON.stringify(query));
   }
+  for (const query of ['{mutation:__typename}', '{ subscription : __typename }', '{ mutation # alias\n : __typename }']) assert.doesNotThrow(() => assertQueryOnly(query), query);
+  assert.throws(() => assertQueryOnly('{mutation:__typename} mutation B { _ }'), /only runs queries/);
   assert.doesNotThrow(() => assertQueryOnly('query($mutation: ID!) { business(id: $mutation) { id } }'));
   assert.doesNotThrow(() => assertQueryOnly('{ f(a: """a "quoted" \\""" mutation""", b: "# \\" mutation") }'));
 });
