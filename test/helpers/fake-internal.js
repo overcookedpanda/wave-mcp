@@ -155,7 +155,7 @@ export function createFakeInternal({ transactions = Array.from({ length: 30 }, (
 
   const handlers = {
     Viewer: () => ({ data: { user: { id: 'u1', firstName: 'Ada', lastName: 'Owner', defaultEmail: 'owner@example.com' } } }),
-    UncategorizedAccounts: () => ({ data: { business: { id: 'b', accounts: { edges: uncategorized.map((node) => ({ node: { id: node.id, name: node.name } })) } } } }),
+    UncategorizedAccounts: () => ({ data: { business: uncategorized && { id: 'b', accounts: { edges: uncategorized.map((node) => ({ node: { id: node.id, name: node.name } })) } } } }),
     ListTransactions: (v) => {
       const f = v.filters || {};
       let list = txs.filter(

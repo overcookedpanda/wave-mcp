@@ -101,6 +101,12 @@ test('uncategorizedOnly returns only uncategorized transactions, or none', async
   const summary = await none.call('wave_summarize_transactions', { uncategorizedOnly: true });
   assert.equal(summary.isError, false, summary.text);
   assert.equal(internal.calls.some((c) => c.name === 'ListTransactions'), false, 'never lists unfiltered');
+
+  const unknown = await connect(combineFakes(createFakeWave(), createFakeInternal({ transactions, uncategorized: null })), { credentials: tempCredentials(BOTH), env: { WAVE_BUSINESS_ID: 'nope' } });
+  t.after(unknown.close);
+  const missing = await unknown.call('wave_list_transactions', { uncategorizedOnly: true });
+  assert.equal(missing.isError, true, 'an unknown business is an error, not an empty list');
+  assert.match(missing.text, /Business nope was not found/);
 });
 
 test('list: a page over the size cap is shortened and the cursor resumes after the last row', async (t) => {

@@ -107,7 +107,8 @@ async function fetchTransaction(ctx, bid, id) {
 async function uncategorizedIds(ctx, bid) {
   return ctx.cache.get(`uncat:${bid}`, async () => {
     const data = await ctx.internal.request(IOPS.UncategorizedAccounts, { businessId: bid });
-    return (data.business?.accounts?.edges || []).map((e) => e.node.id);
+    if (!data.business) throw new WaveError(`Business ${bid} was not found.`, { code: 'NOT_FOUND' });
+    return (data.business.accounts?.edges || []).map((e) => e.node.id);
   });
 }
 
