@@ -9,15 +9,17 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT = path.join(ROOT, 'docs', 'TOOLS.md');
-const { createServer } = await import(path.join(ROOT, 'src/server.js'));
-const { loadConfig, TOOLSETS } = await import(path.join(ROOT, 'src/config.js'));
-const contextModule = await import(path.join(ROOT, 'src/context.js'));
+/** import() needs a file:// URL: a Windows path (C:\...) is not a valid specifier. */
+const load = (file) => import(pathToFileURL(path.join(ROOT, file)).href);
+const { createServer } = await load('src/server.js');
+const { loadConfig, TOOLSETS } = await load('src/config.js');
+const contextModule = await load('src/context.js');
 const Context = Object.values(contextModule).find((v) => typeof v === 'function' && /Context$/.test(v.name));
 const silent = { debug() {}, info() {}, warn() {}, error() {} };
 
@@ -72,11 +74,11 @@ function kind(a = {}) {
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 // Descriptions carry this machine's sign-in command and host; the docs use placeholders.
-const { HOST, cli } = await import(path.join(ROOT, 'src/cli.js'));
+const { HOST, cli } = await load('src/cli.js');
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const generic = (text) =>
   String(text ?? '')
-    .replaceAll(cli(), `node <package>/bin/${Object.keys(pkg.bin)[0]}.js`)
+    .replaceAll(cli('login'), `node <package>/bin/${Object.keys(pkg.bin)[0]}.js login`)
     .replace(new RegExp(`\\bon ${escape(HOST)}\\b`, 'g'), 'on <host>');
 const all = await open(TOOLSETS);
 const info = all.client.getServerVersion();
@@ -129,7 +131,7 @@ lines.push('');
 
 const text = generic(lines.join('\n'));
 if (process.argv.includes('--check')) {
-  const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') : '';
   if (current !== text) {
     process.stderr.write('docs/TOOLS.md is out of date: run npm run docs\n');
     process.exit(1);

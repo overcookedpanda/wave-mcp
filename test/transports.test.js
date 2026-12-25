@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { loadConfig } from '../src/config.js';
@@ -8,7 +9,7 @@ import { serveHttp } from '../src/http.js';
 import { createFakeWave } from './helpers/fake-wave.js';
 import { silentLogger, tempCredentials } from './helpers/harness.js';
 
-const BIN = new URL('../bin/wave-mcp.js', import.meta.url).pathname;
+const BIN = fileURLToPath(new URL('../bin/wave-mcp.js', import.meta.url));
 
 test('stdio: the real binary handshakes (2025 era), lists tools and answers a call', async (t) => {
   const { file } = tempCredentials(null);

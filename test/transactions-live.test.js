@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Readable, Writable } from 'node:stream';
-import { connect, tempCredentials } from './helpers/harness.js';
+import { assertPrivate, connect, literal, tempCredentials } from './helpers/harness.js';
 import { BUSINESS, TOKEN, createFakeWave } from './helpers/fake-wave.js';
 import { ACC, GST, SESSION, combineFakes, createFakeInternal, makeTx } from './helpers/fake-internal.js';
+import { cli } from '../src/cli.js';
 import { buildPatch } from '../src/tools/transactions-live.js';
 import { describeInternalInputErrors } from '../src/wave/errors.js';
 import { extractCredential, runLoginCli } from '../src/auth/login-cli.js';
@@ -25,11 +26,11 @@ test('live transactions need a web session, and say how to get one', async (t) =
   const h = await live(t, { credentials: `WAVE_ACCESS_TOKEN=${TOKEN}\n` });
   const r = await h.call('wave_list_transactions');
   assert.equal(r.isError, true);
-  assert.match(r.text, /in a terminal on .+ run: node \S*wave-mcp\.js login /);
+  assert.match(r.text, new RegExp(`in a terminal on .+ run: ${literal(cli('login'))} `));
   assert.equal(h.internal.calls.length, 0, 'no request without a session');
   const c = await h.call('wave_get_context');
   assert.match(c.json.auth.webSession, /not configured/);
-  assert.match(c.json.auth.signIn, /^node \S*bin\/wave-mcp\.js login /);
+  assert.ok(c.json.auth.signIn.startsWith(`${cli('login')} `), c.json.auth.signIn);
 });
 
 test('a login in another terminal takes effect on the next call, without a restart', async (t) => {
@@ -48,7 +49,7 @@ test('an expired web session gives the login hint, without retry loops', async (
   const h = await live(t, { credentials: `WAVE_ACCESS_TOKEN=${TOKEN}\nWAVE_SESSION_TOKEN=old-session\n` });
   const r = await h.call('wave_get_transaction', { id: 'tx-1' });
   assert.equal(r.isError, true);
-  assert.match(r.text, /rejected the stored web session.*wave-mcp\.js login/);
+  assert.match(r.text, new RegExp(`rejected the stored web session.*${literal(cli('login'))}`));
   assert.equal(h.internal.calls.length, 1);
   assert.ok(!r.text.includes('old-session'));
 });
@@ -336,7 +337,7 @@ test('login stores a web session as WAVE_SESSION_TOKEN without printing it', asy
   const text = fs.readFileSync(file, 'utf8');
   assert.match(text, new RegExp(`WAVE_SESSION_TOKEN=${T}`));
   assert.match(text, new RegExp(`WAVE_ACCESS_TOKEN=${TOKEN}`), 'other keys kept');
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assertPrivate(file);
   assert.match(out.text, /Signed in as Ada Owner/);
   assert.match(out.text, /keeps using your stored API token/);
   assert.ok(!(out.text + err.text).includes(T), 'token never printed');
@@ -566,7 +567,7 @@ test('export: every matching transaction goes to a file, only a summary comes ba
   assert.equal(r.json.path, path.join(dataDir, 'exports', 'all-2026.csv'));
   assert.deepEqual(r.json.totals, { deposits: '5.00', withdrawals: '2300.00' });
   assert.ok(r.text.length < 1000, 'no rows in the response');
-  assert.equal(fs.statSync(r.json.path).mode & 0o777, 0o600);
+  assertPrivate(r.json.path);
   const lines = fs.readFileSync(r.json.path, 'utf8').trimEnd().split('\r\n');
   assert.equal(lines.length, 232);
   assert.match(lines[0], /^id,date,description,amount,direction,account,accountId,category,categoryId,lines,transfer,autoCategory/);
