@@ -231,6 +231,22 @@ test('graphql guard rejects mutations and subscriptions, but not strings mention
   assert.throws(() => assertQueryOnly('subscription { x }'), /only runs queries/);
 });
 
+test('graphql guard cannot be bypassed with commas, comments or quotes', () => {
+  for (const query of [
+    ',mutation { _ }',
+    'query A { _ },mutation B { _ }',
+    '\uFEFFmutation { _ }',
+    '# "\nmutation { _ } # "',
+    '# """\nmutation { _ } # """',
+    '# comment\rmutation { _ }',
+    'query A { f(a: """x \\""" y""") } mutation B { _ }',
+  ]) {
+    assert.throws(() => assertQueryOnly(query), /only runs queries/, JSON.stringify(query));
+  }
+  assert.doesNotThrow(() => assertQueryOnly('query($mutation: ID!) { business(id: $mutation) { id } }'));
+  assert.doesNotThrow(() => assertQueryOnly('{ f(a: """a "quoted" \\""" mutation""", b: "# \\" mutation") }'));
+});
+
 test('oauth helpers: authorize URL and pasted callbacks', () => {
   const url = new URL(buildAuthorizeUrl({ oauthBaseUrl: 'https://api.waveapps.com/oauth2', clientId: 'c', redirectUri: 'http://localhost:8765/callback', scopes: ['invoice:*', 'user:read'], state: 's1' }));
   assert.equal(url.pathname, '/oauth2/authorize/');
