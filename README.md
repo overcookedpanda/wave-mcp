@@ -162,58 +162,14 @@ Node.js 20 or later. Agents get two things on top of the server:
   description, `wave_get_context` (`auth.signIn`) and every auth error, with
   this machine's real path and host name.
 
-### pi / Phosphor: one command
+This fork is not on npm. `@saccolabs/wave-mcp` there is the upstream package,
+without the changes listed under [This fork](#this-fork), so install from a
+clone.
+
+### Clone and `setup`
 
 ```bash
-pi install npm:@saccolabs/wave-mcp          # from npm
-pi install git:github.com/agustinsacco/wave-mcp   # or straight from GitHub
-```
-
-pi installs the npm dependencies. The package's extension registers the
-`wave` MCP server for every session (codemode exposure, which keeps the 73
-tool schemas out of the context until a script uses them), and the skill joins
-every session's skill index. Phosphor can also install it from Settings →
-Skills & extensions. Until someone signs in, each new session shows:
-
-```
-Wave is not signed in on <host>. In a terminal there, run: node <package>/bin/wave-mcp.js login
-```
-
-A `wave` entry in `mcp.json` takes precedence over the package's registration.
-
-### Claude Code, Claude Desktop, Cursor: no clone needed
-
-The package is on npm as
-[`@saccolabs/wave-mcp`](https://www.npmjs.com/package/@saccolabs/wave-mcp).
-`npx` downloads and runs it:
-
-```bash
-claude mcp add --scope user wave -- npx -y @saccolabs/wave-mcp
-```
-
-Other clients take the same command in their config:
-
-```json
-{ "mcpServers": { "wave": { "command": "npx", "args": ["-y", "@saccolabs/wave-mcp"] } } }
-```
-
-Then sign in, in a terminal on the same machine:
-
-```bash
-npx -y @saccolabs/wave-mcp login
-```
-
-Every other command works the same way (`npx -y @saccolabs/wave-mcp check`,
-`… setup`). When the server runs through npx, its sign-in messages show the
-npx command too. These clients don't install the `wave-accounting` skill. They get the
-same guide from the `wave://guide` resource, and the start-here tool points
-to it. `npx -y @saccolabs/wave-mcp setup` adds the server and a copy of the
-skill to Claude Code in one step.
-
-### From a clone: `setup`
-
-```bash
-git clone https://github.com/agustinsacco/wave-mcp && cd wave-mcp && npm install
+git clone https://github.com/overcookedpanda/wave-mcp && cd wave-mcp && npm install
 node bin/wave-mcp.js setup
 ```
 
@@ -229,6 +185,23 @@ Desktop, Cursor, …) it prints the config entry to add:
 ```json
 { "mcpServers": { "wave": { "command": "node", "args": ["/path/to/wave-mcp/bin/wave-mcp.js"] } } }
 ```
+
+To add it to Claude Code by hand instead, run this in the clone:
+
+```bash
+claude mcp add --scope user wave -- node "$PWD/bin/wave-mcp.js"
+```
+
+In pi, the package registers the `wave` MCP server for every session (codemode
+exposure, which keeps the 73 tool schemas out of the context until a script
+uses them), and the skill joins every session's skill index. Until someone
+signs in, each new session shows:
+
+```
+Wave is not signed in on <host>. In a terminal there, run: node <package>/bin/wave-mcp.js login
+```
+
+A `wave` entry in `mcp.json` takes precedence over the package's registration.
 
 Clients without skills can read the same guide from the `wave://guide`
 resource. Credentials and imported ledgers stay on the machine that runs the
