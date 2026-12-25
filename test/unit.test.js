@@ -200,6 +200,36 @@ test('mutations are not retried after an ambiguous network failure', async () =>
   assert.deepEqual(await refused.request('mutation M { _ }'), { _: true }, 'never-sent requests are safe to retry');
 });
 
+test('a mutation whose reply is lost says the write may have been applied', async () => {
+  const uncertain = /may or may not have been applied: read the record back/;
+  const reset = () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }));
+  const stalled = async () => new Response(new ReadableStream({ pull: (c) => c.error(new DOMException('timed out', 'TimeoutError')) }));
+  const lost = {
+    reset,
+    stalled,
+    'HTML 502': async () => new Response('<html>', { status: 502 }),
+    'JSON 504': async () => Response.json({ message: 'Endpoint request timed out' }, { status: 504 }),
+    '500 with errors': async () => Response.json({ errors: [{ message: 'boom' }] }, { status: 500 }),
+    'empty 200': async () => new Response(''),
+  };
+  for (const [name, reply] of Object.entries(lost)) {
+    let n = 0;
+    const client = clientWith(() => (n++, reply()));
+    await assert.rejects(client.request('mutation M { _ }'), uncertain, name);
+    assert.equal(n, 1, `${name}: not retried`);
+  }
+  await assert.rejects(clientWith(async () => Response.json({ data: { m: null } })).mutate('mutation M { m }', {}, 'm'), uncertain);
+
+  const sure = (error) => !uncertain.test(error.message);
+  await assert.rejects(clientWith(async () => new Response('<html>', { status: 400 })).request('mutation M { _ }'), sure, 'refused');
+  const refused = clientWith(() => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })));
+  refused.config.maxRetries = 0;
+  await assert.rejects(refused.request('mutation M { _ }'), sure, 'never sent');
+  const query = clientWith(reset);
+  query.config.maxRetries = 0;
+  await assert.rejects(query.request('query Q { _ }'), sure, 'a query writes nothing');
+});
+
 test('concurrency is capped', async () => {
   let active = 0;
   let peak = 0;

@@ -26,6 +26,9 @@ export class Semaphore {
 // mutation can be retried without risking a duplicate write.
 const PRE_SEND_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH']);
 
+/** Added to errors after which a mutation may still have gone through. */
+export const WRITE_UNCERTAIN = ' The write may or may not have been applied: read the record back before retrying.';
+
 function networkCode(error) {
   return error?.cause?.code || error?.code;
 }
@@ -89,9 +92,11 @@ export class WaveClient {
       rejectedToken = undefined;
       const started = Date.now();
       let response;
+      let text;
       try {
-        response = await this.semaphore.run(() =>
-          this.fetch(this.endpoint, {
+        // The body is read here too, so a reply that stalls or breaks off is handled like a lost one.
+        await this.semaphore.run(async () => {
+          response = await this.fetch(this.endpoint, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -101,8 +106,9 @@ export class WaveClient {
             },
             body,
             signal: AbortSignal.timeout(this.config.requestTimeoutMs),
-          }),
-        );
+          });
+          text = await response.text();
+        });
       } catch (error) {
         const code = networkCode(error);
         const timedOut = error?.name === 'TimeoutError';
@@ -115,11 +121,11 @@ export class WaveClient {
         }
         if (timedOut) {
           throw new WaveError(
-            `Wave did not answer ${name} within ${this.config.requestTimeoutMs} ms.${mutation ? ' The write may or may not have been applied: read the record back before retrying.' : ''}`,
+            `Wave did not answer ${name} within ${this.config.requestTimeoutMs} ms.${mutation ? WRITE_UNCERTAIN : ''}`,
             { code: 'TIMEOUT' },
           );
         }
-        throw new WaveError(`Could not reach Wave (${code || error.message}).`, { code: 'NETWORK_ERROR', cause: error });
+        throw new WaveError(`Could not reach Wave (${code || error.message}).${mutation && !PRE_SEND_CODES.has(code) ? WRITE_UNCERTAIN : ''}`, { code: 'NETWORK_ERROR', cause: error });
       }
       this.stats.requests++;
 
@@ -139,13 +145,14 @@ export class WaveClient {
         continue;
       }
 
-      const text = await response.text();
+      // A 4xx was refused; after a 5xx or a garbled success the write may have happened.
+      const uncertain = mutation && (response.status < 400 || response.status >= 500) ? WRITE_UNCERTAIN : '';
       let payload;
       try {
         payload = JSON.parse(text);
       } catch {
         if (response.status === 401 || response.status === 403) payload = { errors: [{ message: `HTTP ${response.status}`, extensions: { code: 'UNAUTHENTICATED' } }] };
-        else throw new WaveError(`Wave returned HTTP ${response.status} with a non-JSON body for ${name}.`, { code: 'BAD_RESPONSE' });
+        else throw new WaveError(`Wave returned HTTP ${response.status} with a non-JSON body for ${name}.${uncertain}`, { code: 'BAD_RESPONSE' });
       }
       this.logger?.debug(`${name} ${response.status} in ${Date.now() - started} ms`);
 
@@ -162,9 +169,9 @@ export class WaveClient {
         throw new WaveAuthError(`Wave still rejects the credentials after a token refresh. Run ${cli('auth')} (OAuth) or replace the full access token with ${cli('secrets set WAVE_ACCESS_TOKEN')}.`);
       }
       if (errors.length) {
-        throw new WaveApiError(`Wave API error in ${name}: ${describeGraphqlErrors(errors)}`, { errors });
+        throw new WaveApiError(`Wave API error in ${name}: ${describeGraphqlErrors(errors)}${response.status >= 500 ? uncertain : ''}`, { errors });
       }
-      if (!payload.data) throw new WaveError(`Wave returned no data for ${name}.`, { code: 'BAD_RESPONSE' });
+      if (!payload.data) throw new WaveError(`Wave returned no data for ${name}.${uncertain}`, { code: 'BAD_RESPONSE' });
       return payload.data;
     }
   }
@@ -176,7 +183,7 @@ export class WaveClient {
   async mutate(query, variables, field, opts = {}) {
     const data = await this.request(query, variables, opts);
     const payload = data[field];
-    if (!payload) throw new WaveError(`Wave returned no result for ${field}.`, { code: 'BAD_RESPONSE' });
+    if (!payload) throw new WaveError(`Wave returned no result for ${field}.${WRITE_UNCERTAIN}`, { code: 'BAD_RESPONSE' });
     if (!payload.didSucceed) {
       throw new WaveInputError(`Wave rejected ${field}: ${describeInputErrors(payload.inputErrors)}`, { inputErrors: payload.inputErrors || [] });
     }

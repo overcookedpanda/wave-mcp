@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { IOPS } from '../wave/internal-operations.js';
 import { WaveApiError, WaveError, WaveInputError, describeInternalInputErrors } from '../wave/errors.js';
+import { WRITE_UNCERTAIN } from '../wave/client.js';
 import { fromMinor, shape, toMinor } from '../format.js';
 import { HOST, cli } from '../cli.js';
 import { CREATE, DELETE, READ, UPDATE, businessId, date, defineTool, defined, detail, positiveAmount } from './common.js';
@@ -122,7 +123,7 @@ async function write(ctx, query, input, field) {
     throw error;
   }
   const payload = data[field];
-  if (!payload) throw new WaveError(`Wave returned no result for ${field}.`, { code: 'BAD_RESPONSE' });
+  if (!payload) throw new WaveError(`Wave returned no result for ${field}.${WRITE_UNCERTAIN}`, { code: 'BAD_RESPONSE' });
   if (!payload.didSucceed) {
     throw new WaveInputError(`Wave rejected the change: ${describeInternalInputErrors(payload.inputErrors)}`, { inputErrors: payload.inputErrors || [] });
   }
