@@ -112,7 +112,8 @@ export class WaveClient {
       } catch (error) {
         const code = networkCode(error);
         const timedOut = error?.name === 'TimeoutError';
-        const retryable = mutation ? PRE_SEND_CODES.has(code) : true;
+        const neverSent = !response && PRE_SEND_CODES.has(code);
+        const retryable = mutation ? neverSent : true;
         if (retryable && attempt <= this.config.maxRetries) {
           this.stats.retries++;
           this.logger?.warn(`${name}: ${timedOut ? 'timeout' : code || error.message}; retry ${attempt}`);
@@ -125,7 +126,7 @@ export class WaveClient {
             { code: 'TIMEOUT' },
           );
         }
-        throw new WaveError(`Could not reach Wave (${code || error.message}).${mutation && !PRE_SEND_CODES.has(code) ? WRITE_UNCERTAIN : ''}`, { code: 'NETWORK_ERROR', cause: error });
+        throw new WaveError(`Could not reach Wave (${code || error.message}).${mutation && !neverSent ? WRITE_UNCERTAIN : ''}`, { code: 'NETWORK_ERROR', cause: error });
       }
       this.stats.requests++;
 

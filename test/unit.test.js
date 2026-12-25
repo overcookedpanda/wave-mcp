@@ -211,9 +211,11 @@ test('a mutation whose reply is lost says the write may have been applied', asyn
   const uncertain = /may or may not have been applied: read the record back/;
   const reset = () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }));
   const stalled = async () => new Response(new ReadableStream({ pull: (c) => c.error(new DOMException('timed out', 'TimeoutError')) }));
+  const unreachable = async () => new Response(new ReadableStream({ pull: (c) => c.error(Object.assign(new Error('read'), { code: 'EHOSTUNREACH' })) }));
   const lost = {
     reset,
     stalled,
+    'unreachable mid-reply': unreachable,
     'HTML 502': async () => new Response('<html>', { status: 502 }),
     'JSON 504': async () => Response.json({ message: 'Endpoint request timed out' }, { status: 504 }),
     '500 with errors': async () => Response.json({ errors: [{ message: 'boom' }] }, { status: 500 }),
