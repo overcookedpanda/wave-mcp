@@ -116,7 +116,6 @@ export function createFakeInternal({ transactions = Array.from({ length: 30 }, (
     if (input.lineItems?.[0]?.category?.type === 'CREATE_TRANSFER') return createTransfer(tx, input.lineItems[0], input);
     const next = structuredClone(tx);
     for (const k of ['date', 'description', 'notes', 'verificationStatus']) if (input[k] !== undefined) next[k] = input[k];
-    if (input.autocatVerificationState) for (const l of next.lineItems) if (l.autocatCategoryStatus) l.autocatCategoryStatus = input.autocatVerificationState;
     if (input.anchorLineItem) {
       next.anchorLineItem.amount = dec(cents(input.anchorLineItem.amount));
       next.anchorLineItem.account = ACCOUNTS.find((a) => a.id === input.anchorLineItem.category.accountId);
@@ -139,6 +138,8 @@ export function createFakeInternal({ transactions = Array.from({ length: 30 }, (
         return base;
       });
     }
+    // After the lines are rebuilt, so approval survives an edit in the same patch.
+    if (input.autocatVerificationState) for (const l of next.lineItems) if (l.autocatCategoryStatus) l.autocatCategoryStatus = input.autocatVerificationState;
     const total = cents(next.anchorLineItem.amount);
     const sum = next.lineItems.reduce((s, l) => s + (l.itemType === next.anchorLineItem.itemType ? -1 : 1) * cents(l.amount), 0);
     if (sum !== total) {

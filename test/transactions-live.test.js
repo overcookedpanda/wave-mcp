@@ -606,3 +606,11 @@ test('approveCategory accepts the guess and sends nothing else', async (t) => {
   assert.equal(none.isError, true);
   assert.match(none.text, /nothing to approve/);
 });
+
+test('approveCategory can be combined with an edit to the line', async (t) => {
+  const h = await live(t, { transactions: [makeTx(1, { autocat: 'NOT_APPROVED' })] });
+  const r = await h.call('wave_update_transaction', { id: 'tx-1', approveCategory: true, vendorId: 'v-1' });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.transaction.autoCategory, 'approved');
+  assert.equal(r.json.transaction.vendor, 'Vendor');
+});
