@@ -35,7 +35,7 @@ export function nodeCommandLine(args, { bin = BIN, platform = process.platform, 
     return /[$`]/.test(bin) ? `${single} (in cmd.exe: ${double})` : double;
   }
   const p = home && bin.startsWith(`${home}/`) ? `~/${bin.slice(home.length + 1)}` : bin;
-  return /[\s'"$`\\]/.test(p) ? single : `node ${p}${tail}`;
+  return /^[\w~/.@%+=:,-]+$/.test(p) ? `node ${p}${tail}` : single; // unquoted only if no shell treats any of it specially
 }
 
 export const HOST = os.hostname();
