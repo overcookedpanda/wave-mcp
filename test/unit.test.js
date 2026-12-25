@@ -414,6 +414,16 @@ test('setup: detects existing pi/Claude setups and changes nothing without --yes
   assert.deepEqual(fs.readdirSync(home).sort(), ['.pi']);
 });
 
+test('setup: copies the skill on Windows when it cannot be linked', { skip: process.platform !== 'win32' }, (t) => {
+  t.mock.method(fs, 'symlinkSync', () => {
+    throw Object.assign(new Error('link'), { code: 'EINVAL' });
+  });
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wave-copy-')), 'skills', 'wave-accounting');
+  linkSkill(target);
+  assert.equal(fs.lstatSync(target).isDirectory(), true);
+  assert.ok(fs.existsSync(path.join(target, 'SKILL.md')));
+});
+
 test('setup: links the skill without admin rights', () => {
   const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wave-link-')), 'skills', 'wave-accounting');
   linkSkill(target);

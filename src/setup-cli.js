@@ -68,8 +68,15 @@ export function linkSkill(target) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   // npx's cache can be cleared, so copy the skill instead of linking into it.
   if (VIA_NPX) fs.cpSync(SKILL_DIR, target, { recursive: true });
-  // Windows needs admin rights for a symlink but not for a junction; elsewhere the type is ignored.
-  else fs.symlinkSync(SKILL_DIR, target, 'junction');
+  else {
+    try {
+      // Windows needs admin rights for a symlink but not for a junction; elsewhere the type is ignored.
+      fs.symlinkSync(SKILL_DIR, target, 'junction');
+    } catch (error) {
+      if (process.platform !== 'win32') throw error;
+      fs.cpSync(SKILL_DIR, target, { recursive: true }); // a junction cannot point to a network drive
+    }
+  }
 }
 
 export async function runSetupCli({ yes = false, login = true, out = process.stdout, err = process.stderr, input = process.stdin, env = process.env, home = os.homedir(), runLogin, runCheck } = {}) {
