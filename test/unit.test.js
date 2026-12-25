@@ -10,7 +10,7 @@ import { WaveClient, cleanVariables } from '../src/wave/client.js';
 import { loadConfig } from '../src/config.js';
 import { checkBalanced, checkSides } from '../src/tools/transactions.js';
 import waveExtension, { nodeCommand, signInNotice } from '../extensions/wave.js';
-import { detect, runSetupCli } from '../src/setup-cli.js';
+import { detect, linkSkill, runSetupCli } from '../src/setup-cli.js';
 import { positiveAmount } from '../src/tools/common.js';
 import { assertQueryOnly } from '../src/tools/context.js';
 import { parseCallback, buildAuthorizeUrl } from '../src/auth/oauth-cli.js';
@@ -394,4 +394,11 @@ test('setup: detects existing pi/Claude setups and changes nothing without --yes
   assert.equal(code, 0);
   assert.match(text, new RegExp(`pi not found; skipped[^]*claude not found; skipped[^]*wave://guide[^]*${literal(cli('login'))}`));
   assert.deepEqual(fs.readdirSync(home).sort(), ['.pi']);
+});
+
+test('setup: links the skill without admin rights', () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wave-link-')), 'skills', 'wave-accounting');
+  linkSkill(target);
+  assert.equal(fs.lstatSync(target).isSymbolicLink(), true);
+  assert.match(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8'), /wave-accounting/);
 });
