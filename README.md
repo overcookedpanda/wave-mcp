@@ -168,21 +168,21 @@ clone.
 
 ### Clone and `setup`
 
-```bash
-git clone https://github.com/overcookedpanda/wave-mcp && cd wave-mcp && npm install
-node bin/wave-mcp.js setup
-```
-
 **Moving from the upstream package?** `setup` keeps an existing `wave` server,
-package or skill, so remove those first or the upstream code keeps running:
+package or skill, so remove those before you run it, or the upstream code keeps running:
 
 ```bash
 claude mcp remove --scope user wave
 pi remove npm:@saccolabs/wave-mcp   # or the git: source you installed
 ```
 
-Also delete `~/.claude/skills/wave-accounting` and any `wave` entry in other
-clients' configs. Your sign-in is kept.
+Also delete `~/.claude/skills/wave-accounting` and any `wave` entry in
+pi's `mcp.json` or other clients' configs. Your sign-in is kept.
+
+```bash
+git clone https://github.com/overcookedpanda/wave-mcp && cd wave-mcp && npm install
+node bin/wave-mcp.js setup
+```
 
 `setup` looks for pi and Claude Code, shows each change and asks first:
 - **pi:** `pi install <this folder>`.
