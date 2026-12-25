@@ -328,12 +328,17 @@ async function buildFilters(ctx, bid, args) {
     }
   }
   const filters = defined({ startDate: args.startDate, endDate: args.endDate, description: args.search, anchorId, originType: args.source, transactionIds: args.transactionIds });
-  if (args.uncategorizedOnly) categoryIds.push(...(await uncategorizedIds(ctx, bid)));
-  if (categoryIds.length) filters.categoryIds = [...new Set(categoryIds)];
+  if (args.uncategorizedOnly) {
+    if (categoryIds.length) throw new WaveError('uncategorizedOnly cannot be combined with a category (categoryIds, or an income/expense accountId). Pass one or the other.', { code: 'BAD_INPUT' });
+    filters.categoryIds = await uncategorizedIds(ctx, bid);
+    if (!filters.categoryIds.length) notes.push('Wave returned no Uncategorized accounts for this business, so nothing matches uncategorizedOnly.');
+  } else if (categoryIds.length) filters.categoryIds = [...new Set(categoryIds)];
   return { filters, notes };
 }
 
 async function listPage(ctx, bid, filters, { first, after, sort }) {
+  // No category can match; Wave might read an empty list as "no filter".
+  if (filters.categoryIds?.length === 0) return { edges: [], pageInfo: { hasNextPage: false } };
   const data = await ctx.internal.request(IOPS.ListTransactions, { businessId: bid, filters, first, after, sort: [SORT[sort]] });
   if (!data.business) throw new WaveError(`Business ${bid} was not found.`, { code: 'NOT_FOUND' });
   return data.business.transactions;
@@ -346,7 +351,7 @@ const FILTERS = {
   search: z.string().min(1).optional().describe('Text in the transaction description or a line description (case-insensitive)'),
   accountId: z.string().min(1).optional().describe('Bank or card account (wave_list_accounts): transactions paid from or into it. An income/expense category given here is treated as categoryIds'),
   categoryIds: z.array(z.string().min(1)).max(50).optional().describe('Category accounts (income/expense, wave_list_accounts with search): transactions with a line in any of them'),
-  uncategorizedOnly: z.boolean().default(false).describe('Only transactions still in Uncategorized Income/Expense'),
+  uncategorizedOnly: z.boolean().default(false).describe('Only transactions still in Uncategorized Income/Expense; not with categoryIds'),
   source: z
     .enum(['MANUAL', 'PLAID', 'YODLEE', 'CASHEDGE', 'GENERIC_EXTERNAL_API', 'RECEIPT', 'RECEIPT_CAPTURE', 'SHOPIFY', 'STRIPE', 'PAYPAL', 'ETSY', 'SHOEBOXED', 'ZAPIER', 'DIRECT_PAYMENT', 'WAVE_CHECKOUT', 'WAVE_PAYMENTS', 'WAVE_PAYROLL'])
     .optional()

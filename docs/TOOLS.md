@@ -1031,7 +1031,7 @@ List and search the business's transactions as Wave's Transactions page shows th
 | `search` | string |  |  | Text in the transaction description or a line description (case-insensitive) |
 | `accountId` | string |  |  | Bank or card account (wave_list_accounts): transactions paid from or into it. An income/expense category given here is treated as categoryIds |
 | `categoryIds` | string[] |  |  | Category accounts (income/expense, wave_list_accounts with search): transactions with a line in any of them. up to 50 items |
-| `uncategorizedOnly` | boolean |  | false | Only transactions still in Uncategorized Income/Expense |
+| `uncategorizedOnly` | boolean |  | false | Only transactions still in Uncategorized Income/Expense; not with categoryIds |
 | `source` | "MANUAL" \| "PLAID" \| "YODLEE" \| "CASHEDGE" \| "GENERIC_EXTERNAL_API" \| "RECEIPT" \| "RECEIPT_CAPTURE" \| "SHOPIFY" \| … |  |  | Where it came from: MANUAL = statement upload; PLAID/YODLEE/CASHEDGE = bank connection; GENERIC_EXTERNAL_API = API (wave_create_transaction); RECEIPT/RECEIPT_CAPTURE = receipts. Entries typed into Wave have no source |
 | `transactionIds` | string[] |  |  | up to 100 items |
 | `sort` | "date_desc" \| "date_asc" |  | "date_desc" | By transaction date |
@@ -1053,7 +1053,7 @@ Totals over every matching transaction, grouped by category, month, vendor, cust
 | `search` | string |  |  | Text in the transaction description or a line description (case-insensitive) |
 | `accountId` | string |  |  | Bank or card account (wave_list_accounts): transactions paid from or into it. An income/expense category given here is treated as categoryIds |
 | `categoryIds` | string[] |  |  | Category accounts (income/expense, wave_list_accounts with search): transactions with a line in any of them. up to 50 items |
-| `uncategorizedOnly` | boolean |  | false | Only transactions still in Uncategorized Income/Expense |
+| `uncategorizedOnly` | boolean |  | false | Only transactions still in Uncategorized Income/Expense; not with categoryIds |
 | `source` | "MANUAL" \| "PLAID" \| "YODLEE" \| "CASHEDGE" \| "GENERIC_EXTERNAL_API" \| "RECEIPT" \| "RECEIPT_CAPTURE" \| "SHOPIFY" \| … |  |  | Where it came from: MANUAL = statement upload; PLAID/YODLEE/CASHEDGE = bank connection; GENERIC_EXTERNAL_API = API (wave_create_transaction); RECEIPT/RECEIPT_CAPTURE = receipts. Entries typed into Wave have no source |
 | `groupBy` | "category" \| "month" \| "vendor" \| "customer" \| "account" \| "none" |  | "category" | account = the bank/card account; none = totals only |
 | `maxGroups` | integer |  | 50 | Largest groups to return; the rest are added up in otherGroups. min 1, max 200 |
@@ -1072,7 +1072,7 @@ Write every matching transaction to a CSV or JSON Lines file on this computer an
 | `search` | string |  |  | Text in the transaction description or a line description (case-insensitive) |
 | `accountId` | string |  |  | Bank or card account (wave_list_accounts): transactions paid from or into it. An income/expense category given here is treated as categoryIds |
 | `categoryIds` | string[] |  |  | Category accounts (income/expense, wave_list_accounts with search): transactions with a line in any of them. up to 50 items |
-| `uncategorizedOnly` | boolean |  | false | Only transactions still in Uncategorized Income/Expense |
+| `uncategorizedOnly` | boolean |  | false | Only transactions still in Uncategorized Income/Expense; not with categoryIds |
 | `source` | "MANUAL" \| "PLAID" \| "YODLEE" \| "CASHEDGE" \| "GENERIC_EXTERNAL_API" \| "RECEIPT" \| "RECEIPT_CAPTURE" \| "SHOPIFY" \| … |  |  | Where it came from: MANUAL = statement upload; PLAID/YODLEE/CASHEDGE = bank connection; GENERIC_EXTERNAL_API = API (wave_create_transaction); RECEIPT/RECEIPT_CAPTURE = receipts. Entries typed into Wave have no source |
 | `format` | "csv" \| "jsonl" |  | "csv" |  |
 | `fileName` | string |  |  | Plain file name, no folders; default transactions-<dates>-<time> |

@@ -74,11 +74,33 @@ test('list: filters, cursor pagination, page totals and summaries', async (t) =>
   const p2 = await h.call('wave_list_transactions', { pageSize: 10, cursor: p1.json.nextCursor });
   assert.equal(p2.json.items[0].date, '2026-10-20');
 
-  const f = await h.call('wave_list_transactions', { search: 'purchase 1', startDate: '2026-10-10', endDate: '2026-10-19', accountId: ACC.cash.id, sort: 'date_asc', uncategorizedOnly: true, categoryIds: [ACC.marketing.id] });
+  const f = await h.call('wave_list_transactions', { search: 'purchase 1', startDate: '2026-10-10', endDate: '2026-10-19', accountId: ACC.cash.id, sort: 'date_asc', categoryIds: [ACC.marketing.id] });
   const sent = h.internal.calls.findLast((c) => c.name === 'ListTransactions').variables;
-  assert.deepEqual(sent.filters, { startDate: '2026-10-10', endDate: '2026-10-19', description: 'purchase 1', anchorId: ACC.cash.id, categoryIds: [ACC.marketing.id, ACC.uncat.id, ACC.uncatIncome.id] });
+  assert.deepEqual(sent.filters, { startDate: '2026-10-10', endDate: '2026-10-19', description: 'purchase 1', anchorId: ACC.cash.id, categoryIds: [ACC.marketing.id] });
   assert.deepEqual(sent.sort, ['DATE_ASC']);
   assert.equal(f.json.items[0].date, '2026-10-10');
+});
+
+test('uncategorizedOnly returns only uncategorized transactions, or none', async (t) => {
+  const transactions = [makeTx(1), makeTx(2, { category: ACC.uncat })];
+  const h = await live(t, { transactions });
+  assert.deepEqual((await h.call('wave_list_transactions', { uncategorizedOnly: true })).json.items.map((x) => x.id), ['tx-2']);
+  for (const tool of ['wave_list_transactions', 'wave_summarize_transactions', 'wave_export_transactions']) {
+    const both = await h.call(tool, { uncategorizedOnly: true, categoryIds: [ACC.marketing.id] });
+    assert.equal(both.isError, true, tool);
+    assert.match(both.text, /cannot be combined with a category/);
+  }
+
+  const internal = createFakeInternal({ transactions, uncategorized: [] });
+  const none = await connect(combineFakes(createFakeWave(), internal), { credentials: tempCredentials(BOTH), env: { WAVE_BUSINESS_ID: BUSINESS.id } });
+  t.after(none.close);
+  const listed = await none.call('wave_list_transactions', { uncategorizedOnly: true });
+  assert.equal(listed.isError, false, listed.text);
+  assert.equal(listed.json.count, 0);
+  assert.match(listed.json.notes[0], /no Uncategorized accounts/);
+  const summary = await none.call('wave_summarize_transactions', { uncategorizedOnly: true });
+  assert.equal(summary.isError, false, summary.text);
+  assert.equal(internal.calls.some((c) => c.name === 'ListTransactions'), false, 'never lists unfiltered');
 });
 
 test('list: a page over the size cap is shortened and the cursor resumes after the last row', async (t) => {

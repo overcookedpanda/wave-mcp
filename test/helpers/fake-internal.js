@@ -65,7 +65,7 @@ export function makeTx(n, { date = `2026-10-${String(n).padStart(2, '0')}`, desc
   };
 }
 
-export function createFakeInternal({ transactions = Array.from({ length: 30 }, (_, i) => makeTx(i + 1)), reconciledAccounts = [] } = {}) {
+export function createFakeInternal({ transactions = Array.from({ length: 30 }, (_, i) => makeTx(i + 1)), reconciledAccounts = [], uncategorized = [ACC.uncat, ACC.uncatIncome] } = {}) {
   const txs = transactions.map((t) => structuredClone(t));
   const calls = [];
   const opName = (query) => query.match(/^\s*(?:query|mutation)\s+([A-Za-z_]\w*)/m)?.[1];
@@ -155,7 +155,7 @@ export function createFakeInternal({ transactions = Array.from({ length: 30 }, (
 
   const handlers = {
     Viewer: () => ({ data: { user: { id: 'u1', firstName: 'Ada', lastName: 'Owner', defaultEmail: 'owner@example.com' } } }),
-    UncategorizedAccounts: () => ({ data: { business: { id: 'b', accounts: { edges: [ACC.uncat, ACC.uncatIncome].map((node) => ({ node: { id: node.id, name: node.name } })) } } } }),
+    UncategorizedAccounts: () => ({ data: { business: { id: 'b', accounts: { edges: uncategorized.map((node) => ({ node: { id: node.id, name: node.name } })) } } } }),
     ListTransactions: (v) => {
       const f = v.filters || {};
       let list = txs.filter(
