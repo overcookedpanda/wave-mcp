@@ -1094,7 +1094,7 @@ One transaction with every line: bank/card side (anchor), category lines with or
 
 **Edit transaction** · toolset `transactions` · sends (irreversible)
 
-Categorize a transaction as in the Wave web app: category, vendor or customer, sales tax, notes, reviewed (verified), or split it across categories (the split lines must add up to the existing total). Date, description, bank/card account, total amount and journal entry lines cannot be changed by this server. Single-category transactions: use categoryId / vendorId / customerId / salesTax directly. Split transactions: pass lines (every line to keep, with order from wave_get_transaction; omit order to add a line; lines left out are removed). Line amounts include sales tax and must add up to the amount. Reads the transaction first and sends its current sequence, so it never overwrites a newer edit. dryRun=true shows the change without saving. Uses Wave's web-app API (unofficial), which needs a web session: if it is missing or expired, the user runs node <package>/bin/wave-mcp.js login in a terminal on <host>.
+Categorize a transaction as in the Wave web app: category, vendor or customer, sales tax, notes, reviewed (verified), or split it across categories (the split lines must add up to the existing total). Date, description, bank/card account, total amount and journal entry lines cannot be changed by this server. Single-category transactions: use categoryId / vendorId / customerId / salesTax directly. Split transactions: pass lines (every line to keep, with order from wave_get_transaction; omit order to add a line; lines left out are removed). Line amounts include sales tax and must add up to the amount. approveCategory=true accepts the category Wave guessed, leaving the category and the Reviewed mark as they are. Reads the transaction first and sends its current sequence, so it never overwrites a newer edit. dryRun=true shows the change without saving. Uses Wave's web-app API (unofficial), which needs a web session: if it is missing or expired, the user runs node <package>/bin/wave-mcp.js login in a terminal on <host>.
 
 | Parameter | Type | Required | Default | Notes |
 |---|---|---|---|---|
@@ -1108,6 +1108,7 @@ Categorize a transaction as in the Wave web app: category, vendor or customer, s
 | `lineDescription` | string |  |  | Description on the category line (single-category transactions) |
 | `salesTax` | object {salesTaxId, amount}[] |  |  | Replace the sales taxes on this line ([] removes them). Line amounts include tax. Omitted: unchanged; Wave recalculates taxes it calculated itself when the amount changes, but keeps manually set ones. up to 5 items |
 | `lines` | object {order, accountId, amount, description, vendorId, customerId, salesTax, side}[] |  |  | 1+ items, up to 50 items |
+| `approveCategory` | boolean |  |  | Accept the category Wave guessed (autoCategory "not_approved") without changing it or the Reviewed mark |
 | `expectedSequence` | integer |  |  | Fail instead of editing if the transaction changed since you read it (sequence from wave_get_transaction). min -9007199254740991 |
 | `dryRun` | boolean |  | false |  |
 

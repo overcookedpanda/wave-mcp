@@ -287,7 +287,17 @@ export function buildPatch(tx, args, taxes = {}) {
       );
     }
   }
-  if (!changed.length) throw new WaveError('Nothing to change: pass at least one of date, description, notes, verified, accountId, amount, categoryId, vendorId, customerId, lineDescription, salesTax or lines.', { code: 'BAD_INPUT' });
+  if (args.approveCategory) {
+    if (args.categoryId !== undefined || args.lines) {
+      throw new WaveError('approveCategory accepts the category Wave already chose, so it cannot be combined with categoryId or lines.', { code: 'BAD_INPUT' });
+    }
+    if (!current.some((l) => l.autocatCategoryStatus === 'NOT_APPROVED')) {
+      throw new WaveError('There is nothing to approve: this transaction has no category that Wave guessed and nobody approved.', { code: 'BAD_INPUT' });
+    }
+    input.autocatVerificationState = 'APPROVED';
+    changed.push('approveCategory');
+  }
+  if (!changed.length) throw new WaveError('Nothing to change: pass at least one of approveCategory, date, description, notes, verified, accountId, amount, categoryId, vendorId, customerId, lineDescription, salesTax or lines.', { code: 'BAD_INPUT' });
   return { input, changed, warnings };
 }
 
@@ -670,6 +680,7 @@ export function registerLiveTransactionTools(server, ctx) {
       .min(1)
       .max(50)
       .optional(),
+    approveCategory: z.boolean().optional().describe('Accept the category Wave guessed (autoCategory "not_approved") without changing it or the Reviewed mark'),
     expectedSequence: z.number().int().optional().describe('Fail instead of editing if the transaction changed since you read it (sequence from wave_get_transaction)'),
     dryRun: z.boolean().default(false),
   });
@@ -686,6 +697,7 @@ export function registerLiveTransactionTools(server, ctx) {
       allowLedgerEdits
         ? 'Single-category transactions: use categoryId / vendorId / customerId / amount / salesTax directly. Split transactions: pass lines (every line to keep, with order from wave_get_transaction; omit order to add a line; lines left out are removed). Line amounts include sales tax and must add up to the amount.'
         : 'Single-category transactions: use categoryId / vendorId / customerId / salesTax directly. Split transactions: pass lines (every line to keep, with order from wave_get_transaction; omit order to add a line; lines left out are removed). Line amounts include sales tax and must add up to the amount.',
+      'approveCategory=true accepts the category Wave guessed, leaving the category and the Reviewed mark as they are.',
       'Reads the transaction first and sends its current sequence, so it never overwrites a newer edit. dryRun=true shows the change without saving.',
       VIA,
     ].join(' '),
