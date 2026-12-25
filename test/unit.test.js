@@ -295,13 +295,14 @@ test('checkSides catches transactions whose parts all land on one side', () => {
 });
 
 test('cli: the command is one correctly quoted path', () => {
-  assert.match(cli('login'), /^node (?:"[^"]*[\\/]bin[\\/]wave-mcp\.js"|'(?:[^']|'\\'')*[\\/]bin[\\/]wave-mcp\.js'|[\w~/.@%+=:,-]*\/bin\/wave-mcp\.js) login(?: \(in cmd\.exe: node "[^"]*[\\/]bin[\\/]wave-mcp\.js" login\))?$/);
+  assert.match(cli('login'), /^node (?:"[^"]*[\\/]bin[\\/]wave-mcp\.js"|'(?:[^']|'\\''|'')*[\\/]bin[\\/]wave-mcp\.js'|[\w~/.@%+=:,-]*\/bin\/wave-mcp\.js) login(?: \((?:in Git Bash: node '(?:[^']|'\\'')*' login; )?in cmd\.exe: node "[^"]*[\\/]bin[\\/]wave-mcp\.js" login\))?$/);
 });
 
 test('cli: paths are quoted for each platform\'s shells', () => {
   const line = (bin, platform) => nodeCommandLine('login', { bin, platform, home: '/home/ada' });
   assert.equal(line('C:\\my work\\wave-mcp.js', 'win32'), 'node "C:\\my work\\wave-mcp.js" login');
   assert.equal(line('C:\\my$repo\\wave-mcp.js', 'win32'), 'node \'C:\\my$repo\\wave-mcp.js\' login (in cmd.exe: node "C:\\my$repo\\wave-mcp.js" login)');
+  assert.equal(line("C:\\ada's$repo\\wave-mcp.js", 'win32'), "node 'C:\\ada''s$repo\\wave-mcp.js' login (in Git Bash: node 'C:\\ada'\\''s$repo\\wave-mcp.js' login; in cmd.exe: node \"C:\\ada's$repo\\wave-mcp.js\" login)");
   assert.equal(line('/home/ada/src/wave-mcp.js', 'linux'), 'node ~/src/wave-mcp.js login');
   assert.equal(line('/srv/my$repo/wave-mcp.js', 'linux'), "node '/srv/my$repo/wave-mcp.js' login");
   for (const c of ';&|()<>*?[]{}#!^ \\"$`') assert.equal(line(`/srv/a${c}b/wave-mcp.js`, 'linux'), `node '/srv/a${c}b/wave-mcp.js' login`);

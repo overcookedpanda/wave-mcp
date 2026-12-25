@@ -30,9 +30,11 @@ export function nodeCommandLine(args, { bin = BIN, platform = process.platform, 
   if (platform === 'win32') {
     // cmd.exe takes single quotes literally; double quotes work in cmd, PowerShell and Git Bash,
     // except around $ and `, which PowerShell and Bash expand. No one form of such a path works
-    // in all three, so show both.
+    // in all three, so show each. PowerShell and Bash also escape a ' differently.
     const double = `node "${bin}"${tail}`;
-    return /[$`]/.test(bin) ? `${single} (in cmd.exe: ${double})` : double;
+    if (!/[$`]/.test(bin)) return double;
+    const powershell = `node '${bin.replace(/'/g, "''")}'${tail}`;
+    return `${powershell} (${powershell === single ? '' : `in Git Bash: ${single}; `}in cmd.exe: ${double})`;
   }
   const p = home && bin.startsWith(`${home}/`) ? `~/${bin.slice(home.length + 1)}` : bin;
   return /^[\w~/.@%+=:,-]+$/.test(p) ? `node ${p}${tail}` : single; // unquoted only if no shell treats any of it specially
