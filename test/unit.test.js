@@ -11,6 +11,7 @@ import { loadConfig } from '../src/config.js';
 import { checkBalanced, checkSides } from '../src/tools/transactions.js';
 import waveExtension, { nodeCommand, signInNotice } from '../extensions/wave.js';
 import { detect, runSetupCli } from '../src/setup-cli.js';
+import { positiveAmount } from '../src/tools/common.js';
 import { assertQueryOnly } from '../src/tools/context.js';
 import { parseCallback, buildAuthorizeUrl } from '../src/auth/oauth-cli.js';
 import { paymentRows, paymentTotals, trialBalance, daysBetween } from '../src/reports/compute.js';
@@ -251,6 +252,11 @@ test('transaction balance check works in cents and accepts tax-inclusive anchors
   assert.doesNotThrow(() => checkBalanced({ anchor: { amount: '113.00' }, lineItems: [{ amount: '100.00', taxes: [{ amount: '13.00' }] }] }));
   assert.doesNotThrow(() => checkBalanced({ anchor: { amount: '113.00' }, lineItems: [{ amount: '113.00', taxes: [{ amount: '13.00' }] }] }));
   assert.throws(() => checkBalanced({ anchor: { amount: '50' }, lineItems: [{ amount: '49.99' }] }), /difference|does not balance/);
+});
+
+test('positiveAmount takes only amounts above zero with at most 2 decimals', () => {
+  for (const ok of [12, 12.5, 45.99, 0.01, '12', '12.5', '0.01']) assert.equal(positiveAmount.safeParse(ok).success, true, String(ok));
+  for (const bad of [12.345, 0.001, 1e-7, 1e21, 0, -1, '12.345', '0', '0.00', '-1', '']) assert.equal(positiveAmount.safeParse(bad).success, false, String(bad));
 });
 
 test('graphql guard rejects mutations and subscriptions, but not strings mentioning them', () => {
