@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { compact, fromMinor, paginateArray, toMinor, toText, windowRows } from '../src/format.js';
-import { parseEnvText, readCredentialFile, withFileLock, writeCredentialFile } from '../src/auth/credentials.js';
+import { isTooOpen, parseEnvText, readCredentialFile, withFileLock, writeCredentialFile } from '../src/auth/credentials.js';
 import { TokenProvider } from '../src/auth/tokens.js';
 import { WaveClient, cleanVariables } from '../src/wave/client.js';
 import { loadConfig } from '../src/config.js';
@@ -162,6 +162,12 @@ test('env-only credentials work when no file exists', async () => {
   const tokens = new TokenProvider(loadConfig({ WAVE_CREDENTIALS_FILE: file }), { env: { WAVE_ACCESS_TOKEN: 'from-env' }, logger: silentLogger });
   assert.equal(await tokens.getAccessToken(), 'from-env');
   assert.equal(tokens.describe().source, 'env');
+});
+
+test('open file permissions are reported, except on Windows', () => {
+  assert.equal(isTooOpen(0o644, 'linux'), true);
+  assert.equal(isTooOpen(0o600, 'linux'), false);
+  assert.equal(isTooOpen(0o666, 'win32'), false);
 });
 
 // ------------------------------------------------------------ client retry rules
