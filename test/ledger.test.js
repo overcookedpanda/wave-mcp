@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { connect } from './helpers/harness.js';
+import { assertPrivate, connect } from './helpers/harness.js';
 import { BUSINESS, createFakeWave } from './helpers/fake-wave.js';
 import { accountingCsv, tempDataDir, writeExportZip } from './helpers/ledger-fixture.js';
 
@@ -40,7 +40,7 @@ test('import: zip parsed, accounts classified from Wave and export labels, store
   assert.deepEqual([r.firstDate, r.lastDate], ['2025-12-15', '2026-03-20']);
   assert.deepEqual([r.accountsFromWave, r.accountsFromExportLabels, r.accountsUnclassified], [8, 2, 0]);
   assert.ok(r.stored.startsWith(path.join(h.dataDir, 'ledgers')));
-  assert.equal(fs.statSync(r.stored).mode & 0o777, 0o600);
+  assertPrivate(r.stored);
 });
 
 test('import: a bare accounting.csv works too, and a non-export file is refused', async (t) => {

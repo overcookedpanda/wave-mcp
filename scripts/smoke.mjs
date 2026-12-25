@@ -9,12 +9,17 @@
  *
  * Money transactions are only dry-run: the API cannot delete them.
  */
+import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 const writes = process.argv.includes('--writes');
 const client = new Client({ name: 'wave-mcp-smoke', version: '1.0.0' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [new URL('../bin/wave-mcp.js', import.meta.url).pathname], env: { ...process.env }, stderr: 'inherit' }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../bin/wave-mcp.js', import.meta.url))], env: { ...process.env }, stderr: 'inherit' }));
+
+// Read-only mode and WAVE_MCP_TOOLSETS leave out the write tools.
+const tools = new Set((await client.listTools()).tools.map((t) => t.name));
+const canWrite = tools.has('wave_create_transaction');
 
 let failures = 0;
 async function call(name, args = {}, { expectError = false } = {}) {
@@ -81,8 +86,9 @@ if (/^configured/.test(context.auth?.webSession || '')) {
   if (txs.nextCursor) await call('wave_list_transactions', { pageSize: 5, cursor: txs.nextCursor });
   await call('wave_list_transactions', { uncategorizedOnly: true, pageSize: 5 });
   if (txs.items?.[0]) {
-    await call('wave_get_transaction', { id: txs.items[0].id });
-    await call('wave_update_transaction', { id: txs.items[0].id, description: txs.items[0].description, dryRun: true });
+    const tx = await call('wave_get_transaction', { id: txs.items[0].id });
+    if (canWrite && !tx.editable?.includes('verificationStatus')) console.log('     (wave_update_transaction skipped: Wave does not allow changing the review status of the newest transaction)');
+    else if (canWrite) await call('wave_update_transaction', { id: txs.items[0].id, verified: !txs.items[0].verified, dryRun: true });
   }
 } else {
   console.log('     (no web session: live transaction tools skipped; run wave-mcp login)');
@@ -90,11 +96,15 @@ if (/^configured/.test(context.auth?.webSession || '')) {
 
 const bank = (await call('wave_list_accounts', { subtypes: ['CASH_AND_BANK'], pageSize: 1 }))?.items?.[0];
 const expense = (await call('wave_list_accounts', { types: ['EXPENSE'], pageSize: 1 }))?.items?.[0];
-if (bank && expense) {
+if (canWrite && bank && expense) {
   await call('wave_create_transaction', { date: new Date().toISOString().slice(0, 10), description: 'wave-mcp smoke (dry run)', anchor: { accountId: bank.id, amount: '1.00', direction: 'WITHDRAWAL' }, lineItems: [{ accountId: expense.id, amount: '1.00' }], dryRun: true });
 }
 
-if (writes) {
+if (writes && !canWrite) {
+  failures++;
+  console.log('FAIL --writes: this server offers no write tools (read-only mode or WAVE_MCP_TOOLSETS)');
+}
+if (writes && canWrite) {
   console.log('\n-- reversible writes in', context.defaultBusinessId);
   const stamp = new Date().toISOString();
   const created = await call('wave_create_customer', { name: `wave-mcp smoke ${stamp}`, email: 'smoke@example.com' });

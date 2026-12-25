@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,15 @@ export function tempCredentials(content = `WAVE_ACCESS_TOKEN=${TOKEN}\n`) {
   const file = path.join(dir, 'credentials.env');
   if (content !== null) fs.writeFileSync(file, content, { mode: 0o600 });
   return { dir, file };
+}
+
+/** Text to match as it is inside a RegExp. */
+export const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The file exists and only its owner can read it. Windows has no POSIX modes (stat reports 666), so only existence is checked there. */
+export function assertPrivate(file) {
+  const mode = fs.statSync(file).mode & 0o777;
+  if (process.platform !== 'win32') assert.equal(mode, 0o600);
 }
 
 /**
