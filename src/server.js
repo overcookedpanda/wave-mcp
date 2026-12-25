@@ -21,7 +21,7 @@ export function guideMarkdown() {
   const text = fs.readFileSync(new URL('../skills/wave-accounting/SKILL.md', import.meta.url), 'utf8')
     .replace(/\r\n/g, '\n') // a Windows checkout may have CRLF
     .replace(/^---\n[\s\S]*?\n---\n+/, '');
-  return text.replaceAll('node <package>/bin/wave-mcp.js', cli()).replaceAll('<package>', PACKAGE_DIR);
+  return text.replace(/node <package>\/bin\/wave-mcp\.js ([^`\n]+)/g, (_, args) => cli(args)).replaceAll('<package>', PACKAGE_DIR);
 }
 
 export const INSTRUCTIONS = `Wave accounting (waveapps.com). Call wave_get_context first; if credentials are missing or expired the user signs in with ${cli('login')} in a terminal on ${HOST}. Full guide: the wave://guide resource.

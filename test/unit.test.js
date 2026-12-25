@@ -15,7 +15,7 @@ import { assertQueryOnly } from '../src/tools/context.js';
 import { parseCallback, buildAuthorizeUrl } from '../src/auth/oauth-cli.js';
 import { paymentRows, paymentTotals, trialBalance, daysBetween } from '../src/reports/compute.js';
 import { redact } from '../src/log.js';
-import { cli } from '../src/cli.js';
+import { cli, nodeCommandLine } from '../src/cli.js';
 import { assertPrivate, literal, silentLogger, tempCredentials } from './helpers/harness.js';
 
 // ------------------------------------------------------------ money & shaping
@@ -296,6 +296,14 @@ test('checkSides catches transactions whose parts all land on one side', () => {
 
 test('cli: the command is one correctly quoted path', () => {
   assert.match(cli('login'), /^node (?:"[^"]*[\\/]bin[\\/]wave-mcp\.js"|'(?:[^']|'\\'')*[\\/]bin[\\/]wave-mcp\.js'|[^\s"']*\/bin\/wave-mcp\.js) login$/);
+});
+
+test('cli: paths are quoted for each platform\'s shells', () => {
+  const line = (bin, platform) => nodeCommandLine('login', { bin, platform, home: '/home/ada' });
+  assert.equal(line('C:\\my work\\wave-mcp.js', 'win32'), 'node "C:\\my work\\wave-mcp.js" login');
+  assert.equal(line('C:\\my$repo\\wave-mcp.js', 'win32'), 'node \'C:\\my$repo\\wave-mcp.js\' login (in cmd.exe: node "C:\\my$repo\\wave-mcp.js" login)');
+  assert.equal(line('/home/ada/src/wave-mcp.js', 'linux'), 'node ~/src/wave-mcp.js login');
+  assert.equal(line('/srv/my$repo/wave-mcp.js', 'linux'), "node '/srv/my$repo/wave-mcp.js' login");
 });
 
 test('pi package: the extension registers the wave server with this checkout\'s bin', () => {

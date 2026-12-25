@@ -23,20 +23,25 @@ const tilde = (p) => (HOME && p.startsWith(`${HOME}/`) ? `~/${p.slice(HOME.lengt
 /** The package folder as shown to users, e.g. ~/src/wave-mcp. */
 export const PACKAGE_DIR = tilde(path.dirname(path.dirname(BIN)));
 
-function binPath() {
-  // cmd.exe takes single quotes literally; double quotes work in cmd, PowerShell and Git Bash,
-  // except around $ and `, which PowerShell and Bash expand. No quoting of such a path works in
-  // all three, so it gets single quotes: right in PowerShell and Git Bash, not in cmd.
-  if (process.platform === 'win32' && !/[$`]/.test(BIN)) return `"${BIN}"`;
-  const p = HOME && BIN.startsWith(`${HOME}/`) ? `~/${BIN.slice(HOME.length + 1)}` : BIN;
-  return /[\s'"$`\\]/.test(p) ? `'${BIN.replace(/'/g, `'\\''`)}'` : p;
+/** `node <bin> <args>`, quoted for the shells people use on this platform. */
+export function nodeCommandLine(args, { bin = BIN, platform = process.platform, home = HOME } = {}) {
+  const tail = args ? ` ${args}` : '';
+  const single = `node '${bin.replace(/'/g, `'\\''`)}'${tail}`;
+  if (platform === 'win32') {
+    // cmd.exe takes single quotes literally; double quotes work in cmd, PowerShell and Git Bash,
+    // except around $ and `, which PowerShell and Bash expand. No one form of such a path works
+    // in all three, so show both.
+    const double = `node "${bin}"${tail}`;
+    return /[$`]/.test(bin) ? `${single} (in cmd.exe: ${double})` : double;
+  }
+  const p = home && bin.startsWith(`${home}/`) ? `~/${bin.slice(home.length + 1)}` : bin;
+  return /[\s'"$`\\]/.test(p) ? single : `node ${p}${tail}`;
 }
 
 export const HOST = os.hostname();
 
 export function cli(args = '') {
-  const base = VIA_NPX ? `npx -y ${PACKAGE}` : `node ${binPath()}`;
-  return `${base}${args ? ` ${args}` : ''}`;
+  return VIA_NPX ? `npx -y ${PACKAGE}${args ? ` ${args}` : ''}` : nodeCommandLine(args);
 }
 
 /** "In a terminal on <host> (not in this chat), run: <command>" */

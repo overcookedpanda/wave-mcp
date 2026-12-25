@@ -78,7 +78,7 @@ const { HOST, cli } = await load('src/cli.js');
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const generic = (text) =>
   String(text ?? '')
-    .replaceAll(cli(), `node <package>/bin/${Object.keys(pkg.bin)[0]}.js`)
+    .replaceAll(cli('login'), `node <package>/bin/${Object.keys(pkg.bin)[0]}.js login`)
     .replace(new RegExp(`\\bon ${escape(HOST)}\\b`, 'g'), 'on <host>');
 const all = await open(TOOLSETS);
 const info = all.client.getServerVersion();
