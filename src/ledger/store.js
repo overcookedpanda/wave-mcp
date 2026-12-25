@@ -37,24 +37,25 @@ export class LedgerStore {
     return file;
   }
 
-  /** The ledger for this business, else one imported without a business. */
+  /**
+   * The ledger imported for this business, or (without an ID) the default one.
+   * Never the default one for a named business: it may be another's books.
+   */
   load(businessId) {
-    for (const file of businessId ? [this.pathFor(businessId), this.pathFor(null)] : [this.pathFor(null)]) {
-      let stat;
-      try {
-        stat = fs.statSync(file);
-      } catch {
-        continue;
-      }
-      const hit = this.cache.get(file);
-      if (hit && hit.mtimeMs === stat.mtimeMs) return hit.ledger;
-      const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (ledger.version !== LEDGER_VERSION) continue;
-      if (businessId && ledger.businessId && ledger.businessId !== businessId) continue;
-      this.cache.set(file, { mtimeMs: stat.mtimeMs, ledger });
-      return ledger;
+    const file = this.pathFor(businessId);
+    let stat;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      return null;
     }
-    return null;
+    const hit = this.cache.get(file);
+    if (hit && hit.mtimeMs === stat.mtimeMs) return hit.ledger;
+    const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (ledger.version !== LEDGER_VERSION) return null;
+    if (businessId && ledger.businessId !== businessId) return null;
+    this.cache.set(file, { mtimeMs: stat.mtimeMs, ledger });
+    return ledger;
   }
 
   remove(businessId) {

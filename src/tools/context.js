@@ -44,7 +44,7 @@ export function registerContextTools(server, ctx) {
         out.defaultBusinessId = null;
         out.defaultBusinessNote = error.message;
       }
-      const l = ctx.ledgers.load(out.defaultBusinessId || null);
+      const l = out.defaultBusinessId ? ctx.ledgers.load(out.defaultBusinessId) : null;
       out.ledger = l ? ledgerStatus(l) : NO_LEDGER;
       return out;
     },
