@@ -173,6 +173,17 @@ git clone https://github.com/overcookedpanda/wave-mcp && cd wave-mcp && npm inst
 node bin/wave-mcp.js setup
 ```
 
+**Moving from the upstream package?** `setup` keeps an existing `wave` server,
+package or skill, so remove those first or the upstream code keeps running:
+
+```bash
+claude mcp remove --scope user wave
+pi remove npm:@saccolabs/wave-mcp   # or the git: source you installed
+```
+
+Also delete `~/.claude/skills/wave-accounting` and any `wave` entry in other
+clients' configs. Your sign-in is kept.
+
 `setup` looks for pi and Claude Code, shows each change and asks first:
 - **pi:** `pi install <this folder>`.
 - **Claude Code:** `claude mcp add --scope user wave …`, plus a link at
