@@ -41,6 +41,7 @@ export const dateTime = z
 export const decimal = z.union([z.number().finite(), z.string().regex(/^-?\d+(\.\d+)?$/, 'Use a plain decimal like 12.50')]);
 export const positiveAmount = z
   .union([z.number().positive(), z.string().regex(/^\d+(\.\d{1,2})?$/, 'Use a positive amount with at most 2 decimals, e.g. 12.50')])
+  .refine((v) => Number(v) > 0 && /^\d+(\.\d{1,2})?$/.test(String(v)), 'Use a positive amount with at most 2 decimals, e.g. 12.50')
   .describe('Positive amount, at most 2 decimals');
 
 export const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'ISO 4217 code, e.g. CAD').describe('ISO 4217 currency code, e.g. CAD or USD');

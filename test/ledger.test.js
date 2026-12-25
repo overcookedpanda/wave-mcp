@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { assertPrivate, connect } from './helpers/harness.js';
 import { BUSINESS, createFakeWave } from './helpers/fake-wave.js';
+import { LedgerStore } from '../src/ledger/store.js';
 import { accountingCsv, tempDataDir, writeExportZip } from './helpers/ledger-fixture.js';
 
 /**
@@ -145,4 +146,27 @@ test('source=api skips the ledger; a re-import replaces the snapshot', async (t)
   const again = await h.call('wave_import_ledger', { path: writeExportZip().file });
   assert.equal(again.isError, false);
   assert.equal(fs.readdirSync(path.dirname(again.json.stored)).filter((f) => f.endsWith('.json')).length, 1);
+});
+
+test('a ledger is never used for another business', async (t) => {
+  const store = new LedgerStore(tempDataDir());
+  store.save(null, { lines: [] });
+  assert.equal(store.load('biz-b'), null, 'the default ledger does not stand in for a named business');
+  assert.ok(store.load(null));
+
+  const dataDir = tempDataDir();
+  const h = await connect(createFakeWave(), { env: { WAVE_MCP_DATA_DIR: dataDir } });
+  t.after(h.close);
+  h.ctx.listAllBusinesses = async () => [{ id: BUSINESS.id, name: 'Acme' }, { id: 'biz-b', name: 'Bravo' }];
+  const { file } = writeExportZip();
+  const unclear = await h.call('wave_import_ledger', { path: file });
+  assert.equal(unclear.isError, true);
+  assert.match(unclear.text, /pass businessId.*Acme.*Bravo/);
+  assert.equal(fs.existsSync(path.join(dataDir, 'ledgers')), false, 'nothing stored');
+
+  assert.equal((await h.call('wave_import_ledger', { path: file, businessId: BUSINESS.id })).isError, false);
+  assert.equal((await h.call('wave_list_ledger_transactions', { businessId: BUSINESS.id })).isError, false);
+  const other = await h.call('wave_list_ledger_transactions', { businessId: 'biz-b' });
+  assert.equal(other.isError, true);
+  assert.match(other.text, /No transaction ledger has been imported/);
 });

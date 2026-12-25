@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { compact, fromMinor, paginateArray, toMinor, toText, windowRows } from '../src/format.js';
-import { parseEnvText, readCredentialFile, withFileLock, writeCredentialFile } from '../src/auth/credentials.js';
+import { isTooOpen, parseEnvText, readCredentialFile, withFileLock, writeCredentialFile } from '../src/auth/credentials.js';
 import { TokenProvider } from '../src/auth/tokens.js';
 import { WaveClient, cleanVariables } from '../src/wave/client.js';
 import { loadConfig } from '../src/config.js';
 import { checkBalanced, checkSides } from '../src/tools/transactions.js';
 import waveExtension, { nodeCommand, signInNotice } from '../extensions/wave.js';
-import { detect, runSetupCli } from '../src/setup-cli.js';
+import { detect, linkSkill, runSetupCli } from '../src/setup-cli.js';
+import { positiveAmount } from '../src/tools/common.js';
 import { assertQueryOnly } from '../src/tools/context.js';
 import { parseCallback, buildAuthorizeUrl } from '../src/auth/oauth-cli.js';
 import { paymentRows, paymentTotals, trialBalance, daysBetween } from '../src/reports/compute.js';
@@ -163,6 +164,12 @@ test('env-only credentials work when no file exists', async () => {
   assert.equal(tokens.describe().source, 'env');
 });
 
+test('open file permissions are reported, except on Windows', () => {
+  assert.equal(isTooOpen(0o644, 'linux'), true);
+  assert.equal(isTooOpen(0o600, 'linux'), false);
+  assert.equal(isTooOpen(0o666, 'win32'), false);
+});
+
 // ------------------------------------------------------------ client retry rules
 
 function clientWith(fetchImpl) {
@@ -200,6 +207,48 @@ test('mutations are not retried after an ambiguous network failure', async () =>
   assert.deepEqual(await refused.request('mutation M { _ }'), { _: true }, 'never-sent requests are safe to retry');
 });
 
+test('a mutation whose reply is lost says the write may have been applied', async () => {
+  const uncertain = /may or may not have been applied: read the record back/;
+  const reset = () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }));
+  const stalled = async () => new Response(new ReadableStream({ pull: (c) => c.error(new DOMException('timed out', 'TimeoutError')) }));
+  const unreachable = async () => new Response(new ReadableStream({ pull: (c) => c.error(Object.assign(new Error('read'), { code: 'EHOSTUNREACH' })) }));
+  const lost = {
+    reset,
+    stalled,
+    'unreachable mid-reply': unreachable,
+    'HTML 502': async () => new Response('<html>', { status: 502 }),
+    'JSON 504': async () => Response.json({ message: 'Endpoint request timed out' }, { status: 504 }),
+    '500 with errors': async () => Response.json({ errors: [{ message: 'boom' }] }, { status: 500 }),
+    'empty 200': async () => new Response(''),
+  };
+  for (const [name, reply] of Object.entries(lost)) {
+    let n = 0;
+    const client = clientWith(() => (n++, reply()));
+    await assert.rejects(client.request('mutation M { _ }'), uncertain, name);
+    assert.equal(n, 1, `${name}: not retried`);
+  }
+  await assert.rejects(clientWith(async () => Response.json({ data: { m: null } })).mutate('mutation M { m }', {}, 'm'), uncertain);
+
+  const sure = (error) => !uncertain.test(error.message);
+  await assert.rejects(clientWith(async () => new Response('<html>', { status: 400 })).request('mutation M { _ }'), sure, 'refused');
+  const refused = clientWith(() => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })));
+  refused.config.maxRetries = 0;
+  await assert.rejects(refused.request('mutation M { _ }'), sure, 'never sent');
+  const query = clientWith(reset);
+  query.config.maxRetries = 0;
+  await assert.rejects(query.request('query Q { _ }'), sure, 'a query writes nothing');
+});
+
+test('a refused request is retried by its status even when its body breaks off', async () => {
+  const broken = () => new ReadableStream({ pull: (c) => c.error(Object.assign(new Error('read'), { code: 'ECONNRESET' })) });
+  for (const status of [429, 401]) {
+    let n = 0;
+    const client = clientWith(async () => (++n === 1 ? new Response(broken(), { status, headers: { 'retry-after': '0' } }) : Response.json({ data: { _: true } })));
+    assert.deepEqual(await client.request('mutation M { _ }'), { _: true }, String(status));
+    assert.equal(n, 2);
+  }
+});
+
 test('concurrency is capped', async () => {
   let active = 0;
   let peak = 0;
@@ -223,12 +272,35 @@ test('transaction balance check works in cents and accepts tax-inclusive anchors
   assert.throws(() => checkBalanced({ anchor: { amount: '50' }, lineItems: [{ amount: '49.99' }] }), /difference|does not balance/);
 });
 
+test('positiveAmount takes only amounts above zero with at most 2 decimals', () => {
+  for (const ok of [12, 12.5, 45.99, 0.01, '12', '12.5', '0.01']) assert.equal(positiveAmount.safeParse(ok).success, true, String(ok));
+  for (const bad of [12.345, 0.001, 1e-7, 1e21, 0, -1, '12.345', '0', '0.00', '-1', '']) assert.equal(positiveAmount.safeParse(bad).success, false, String(bad));
+});
+
 test('graphql guard rejects mutations and subscriptions, but not strings mentioning them', () => {
   assert.doesNotThrow(() => assertQueryOnly('query { business(id: "mutation") { id } }'));
   assert.doesNotThrow(() => assertQueryOnly('{ user { id } } # mutation in a comment'));
   assert.throws(() => assertQueryOnly('mutation { _ }'), /only runs queries/);
   assert.throws(() => assertQueryOnly('query A { _ }\nmutation B { _ }'), /only runs queries/);
   assert.throws(() => assertQueryOnly('subscription { x }'), /only runs queries/);
+});
+
+test('graphql guard cannot be bypassed with commas, comments or quotes', () => {
+  for (const query of [
+    ',mutation { _ }',
+    'query A { _ },mutation B { _ }',
+    '\uFEFFmutation { _ }',
+    '# "\nmutation { _ } # "',
+    '# """\nmutation { _ } # """',
+    '# comment\rmutation { _ }',
+    'query A { f(a: """x \\""" y""") } mutation B { _ }',
+  ]) {
+    assert.throws(() => assertQueryOnly(query), /only runs queries/, JSON.stringify(query));
+  }
+  for (const query of ['{mutation:__typename}', '{ subscription : __typename }', '{ mutation # alias\n : __typename }']) assert.doesNotThrow(() => assertQueryOnly(query), query);
+  assert.throws(() => assertQueryOnly('{mutation:__typename} mutation B { _ }'), /only runs queries/);
+  assert.doesNotThrow(() => assertQueryOnly('query($mutation: ID!) { business(id: $mutation) { id } }'));
+  assert.doesNotThrow(() => assertQueryOnly('{ f(a: """a "quoted" \\""" mutation""", b: "# \\" mutation") }'));
 });
 
 test('oauth helpers: authorize URL and pasted callbacks', () => {
@@ -342,4 +414,22 @@ test('setup: detects existing pi/Claude setups and changes nothing without --yes
   assert.equal(code, 0);
   assert.match(text, new RegExp(`pi not found; skipped[^]*claude not found; skipped[^]*wave://guide[^]*${literal(cli('login'))}`));
   assert.deepEqual(fs.readdirSync(home).sort(), ['.pi']);
+});
+
+test('setup: copies the skill on Windows when it cannot be linked', { skip: process.platform !== 'win32' }, (t) => {
+  t.mock.method(fs, 'symlinkSync', () => {
+    throw Object.assign(new Error('link'), { code: 'EINVAL' });
+  });
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wave-copy-')), 'skills', 'wave-accounting');
+  linkSkill(target);
+  assert.equal(fs.lstatSync(target).isDirectory(), true);
+  assert.ok(fs.existsSync(path.join(target, 'SKILL.md')));
+});
+
+test('setup: links the skill without admin rights', () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wave-link-')), 'skills', 'wave-accounting');
+  linkSkill(target);
+  // Windows copies it where the temp folder's drive has no junctions.
+  if (process.platform !== 'win32') assert.equal(fs.lstatSync(target).isSymbolicLink(), true);
+  assert.match(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8'), /wave-accounting/);
 });

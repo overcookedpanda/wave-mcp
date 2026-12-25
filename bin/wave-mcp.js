@@ -175,7 +175,8 @@ async function main() {
 async function check(ctx) {
   const auth = ctx.tokens.describe();
   process.stdout.write(`Credentials: ${auth.mode} (${auth.credentialsFile})${auth.autoRefresh ? ', auto-refresh on' : ''}\n`);
-  const ledger = ctx.ledgers.load(await ledgerBusinessId(ctx).catch(() => null));
+  const bid = await ledgerBusinessId(ctx).catch(() => undefined); // undefined: unclear which business
+  const ledger = bid === undefined ? null : ctx.ledgers.load(bid);
   process.stdout.write(
     ledger
       ? `Ledger: ${ledger.stats.transactions} transactions, ${ledger.stats.firstDate} to ${ledger.stats.lastDate}, imported ${ledger.importedAt}\n`

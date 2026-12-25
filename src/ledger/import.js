@@ -11,17 +11,14 @@ const hasCredentials = (ctx) => ctx.tokens.describe().mode !== 'none';
 
 /**
  * Which business a ledger belongs to. Works without credentials: then the
- * explicit or configured ID, or the single "default" slot.
+ * explicit or configured ID, or the single "default" slot. With credentials,
+ * throws when the business is unclear rather than guessing.
  */
 export async function ledgerBusinessId(ctx, explicit) {
   if (explicit) return explicit;
   if (ctx.config.businessId) return ctx.config.businessId;
   if (!hasCredentials(ctx)) return null;
-  try {
-    return await ctx.resolveBusinessId();
-  } catch {
-    return null;
-  }
+  return ctx.resolveBusinessId();
 }
 
 async function chartOfAccounts(ctx, bid) {

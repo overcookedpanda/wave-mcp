@@ -48,9 +48,9 @@ export function readCredentialFile(file) {
   }
 }
 
-/** True when group or others can read the file. */
-export function isTooOpen(mode) {
-  return (mode & 0o077) !== 0;
+/** True when group or others can read the file. Windows reports no such mode bits, so never there. */
+export function isTooOpen(mode, platform = process.platform) {
+  return platform !== 'win32' && (mode & 0o077) !== 0;
 }
 
 function serialize(existingText, updates) {

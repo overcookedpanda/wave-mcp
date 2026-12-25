@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import http from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { loadConfig } from '../src/config.js';
@@ -68,6 +69,15 @@ test('http: bearer token is enforced when configured', async (t) => {
   await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { Authorization: 'Bearer s3cret-value' } } }));
   assert.equal((await client.listTools()).tools.length, 69); // fork defaults: no email tools, no delete, no transfer matching
   await client.close();
+});
+
+test('http: a malformed URL gets a 400 and the server keeps running', async (t) => {
+  const { base } = await httpServer(t, 'WAVE_ACCESS_TOKEN=test-token\nWAVE_MCP_HTTP_TOKEN=s3cret-value\n');
+  const status = await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: new URL(base).port, path: '//', agent: false }, (res) => (res.resume(), resolve(res.statusCode))).on('error', reject);
+  });
+  assert.equal(status, 400);
+  assert.equal((await fetch(`${base}/healthz`)).status, 200);
 });
 
 test('http: DNS-rebinding guard rejects foreign Host and Origin headers', async (t) => {

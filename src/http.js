@@ -35,6 +35,10 @@ export async function serveHttp(ctx, { host = ctx.config.http.host, port = ctx.c
   const nodeHandler = toNodeHandler(handler);
 
   const server = createHttpServer((req, res) => {
+    if (!URL.canParse(req.url || '/', 'http://local')) {
+      res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'bad request' }));
+      return;
+    }
     const url = new URL(req.url || '/', 'http://local');
     if (url.pathname === '/healthz' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, name: SERVER_NAME, version: VERSION }));

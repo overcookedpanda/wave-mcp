@@ -44,7 +44,7 @@ export function registerContextTools(server, ctx) {
         out.defaultBusinessId = null;
         out.defaultBusinessNote = error.message;
       }
-      const l = ctx.ledgers.load(out.defaultBusinessId || null);
+      const l = out.defaultBusinessId ? ctx.ledgers.load(out.defaultBusinessId) : null;
       out.ledger = l ? ledgerStatus(l) : NO_LEDGER;
       return out;
     },
@@ -138,8 +138,10 @@ export function registerContextTools(server, ctx) {
 
 /** Reject mutations and subscriptions, including ones hidden after a query. */
 export function assertQueryOnly(query) {
-  const stripped = query.replace(/"""[\s\S]*?"""/g, '""').replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/#[^\n]*/g, '');
-  if (/(^|[\s}])(mutation|subscription)\b/.test(stripped)) {
+  // One pass, so a quote inside a comment (or a # inside a string) cannot hide what follows it.
+  const stripped = query.replace(/"""(?:\\"""|[\s\S])*?"""|"(?:[^"\\\n\r]|\\.)*"|#[^\n\r]*/g, ' ');
+  // A name before a colon is an alias or argument, never an operation.
+  if (/(^|[^\w$])(mutation|subscription)\b(?![\s,]*:)/.test(stripped)) {
     throw new WaveError('wave_graphql_query only runs queries. Use the dedicated wave_* write tools for changes.', { code: 'BAD_INPUT' });
   }
 }
