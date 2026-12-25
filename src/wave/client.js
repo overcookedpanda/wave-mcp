@@ -107,7 +107,11 @@ export class WaveClient {
             body,
             signal: AbortSignal.timeout(this.config.requestTimeoutMs),
           });
-          text = await response.text();
+          text = await response.text().catch((error) => {
+            // A 4xx refused the request whatever its body says; keep the retry rules for its status.
+            if (response.status >= 400 && response.status < 500) return '';
+            throw error;
+          });
         });
       } catch (error) {
         const code = networkCode(error);

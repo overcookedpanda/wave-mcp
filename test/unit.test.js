@@ -239,6 +239,16 @@ test('a mutation whose reply is lost says the write may have been applied', asyn
   await assert.rejects(query.request('query Q { _ }'), sure, 'a query writes nothing');
 });
 
+test('a refused request is retried by its status even when its body breaks off', async () => {
+  const broken = () => new ReadableStream({ pull: (c) => c.error(Object.assign(new Error('read'), { code: 'ECONNRESET' })) });
+  for (const status of [429, 401]) {
+    let n = 0;
+    const client = clientWith(async () => (++n === 1 ? new Response(broken(), { status, headers: { 'retry-after': '0' } }) : Response.json({ data: { _: true } })));
+    assert.deepEqual(await client.request('mutation M { _ }'), { _: true }, String(status));
+    assert.equal(n, 2);
+  }
+});
+
 test('concurrency is capped', async () => {
   let active = 0;
   let peak = 0;
